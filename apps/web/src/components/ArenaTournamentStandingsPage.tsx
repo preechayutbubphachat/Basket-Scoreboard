@@ -303,9 +303,9 @@ export function ArenaTournamentStandingsPage({ tournamentId }: { tournamentId?: 
                 </tr>
               </thead>
               <tbody>
-                {standings.rows.map((row) => (
+                {standings.rows.map((row, idx) => (
                   <tr key={row.teamId}>
-                    <td><strong>{row.rank}</strong></td>
+                    <td><strong>{row.rank ?? idx + 1}</strong></td>
                     <td><strong>{row.teamName}</strong></td>
                     <td>{row.played}</td>
                     <td>{row.wins}</td>
