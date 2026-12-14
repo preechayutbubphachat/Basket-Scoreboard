@@ -6,6 +6,7 @@ import type {
   ConfirmRosterReadinessCommand,
   CorrectionEligibleEventsResponse,
   CreateCourtRequest,
+  CancelMatchRequest,
   CreateDisplaySceneInput,
   CreateDisplayScreenInput,
   CreateTeamRequest,
@@ -25,6 +26,8 @@ import type {
   OfficialCandidate,
   MatchReplayResponse,
   MatchRosterPlayer,
+  PostponeMatchRequest,
+  UpdateMatchScheduleRequest,
   MatchRostersResponse,
   MatchSummaryResponse,
   MatchSyncResponse,
@@ -334,6 +337,36 @@ export function createApiClient(options: { baseUrl?: string; fetchImpl?: FetchLi
         currentSeq: number;
         scheduleMatch: TournamentScheduleResponse["matches"][number];
       }>(`/tournaments/${encodeURIComponent(tournamentId)}/matches`, {
+        method: "POST",
+        body: JSON.stringify(input)
+      });
+      return data;
+    },
+    async updateMatchSchedule(matchId: string, input: UpdateMatchScheduleRequest) {
+      const data = await request<{
+        matchId: string;
+        scheduleMatch: TournamentScheduleResponse["matches"][number];
+      }>(`/matches/${encodeURIComponent(matchId)}/schedule`, {
+        method: "PATCH",
+        body: JSON.stringify(input)
+      });
+      return data;
+    },
+    async postponeMatch(matchId: string, input: PostponeMatchRequest) {
+      const data = await request<{
+        matchId: string;
+        scheduleMatch: TournamentScheduleResponse["matches"][number];
+      }>(`/matches/${encodeURIComponent(matchId)}/postpone`, {
+        method: "POST",
+        body: JSON.stringify(input)
+      });
+      return data;
+    },
+    async cancelMatch(matchId: string, input: CancelMatchRequest) {
+      const data = await request<{
+        matchId: string;
+        scheduleMatch: TournamentScheduleResponse["matches"][number];
+      }>(`/matches/${encodeURIComponent(matchId)}/cancel`, {
         method: "POST",
         body: JSON.stringify(input)
       });

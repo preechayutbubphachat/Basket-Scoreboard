@@ -569,13 +569,18 @@ describe("alpha tournament data setup", () => {
       expect(secondMatch.json()).toMatchObject({
         data: {
           scheduleMatch: expect.objectContaining({
-            conflicts: [
+            conflicts: expect.arrayContaining([
               expect.objectContaining({
                 severity: "WARNING",
                 type: "SAME_COURT_SAME_TIME",
                 courtId
+              }),
+              expect.objectContaining({
+                severity: "WARNING",
+                type: "TEAM_TIME_CONFLICT",
+                courtId
               })
-            ]
+            ])
           })
         }
       });

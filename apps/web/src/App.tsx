@@ -1113,8 +1113,14 @@ function AdminTournamentSchedulePage({ tournamentId }: { tournamentId: string })
   const [matchForm, setMatchForm] = useState(createScheduledMatchFormState);
   const [filter, setFilter] = useState<ScheduleStatusFilter>("all");
   const [selectedMatchId, setSelectedMatchId] = useState<string>("");
+  const [pairingActionMode, setPairingActionMode] = useState<"none" | "edit" | "postpone" | "cancel">("none");
+  const [editScheduledAt, setEditScheduledAt] = useState("");
+  const [editCourtId, setEditCourtId] = useState("");
+  const [editRoundLabel, setEditRoundLabel] = useState("");
+  const [pairingActionReason, setPairingActionReason] = useState("");
+  const [confirmCancelChecked, setConfirmCancelChecked] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [savingSetup, setSavingSetup] = useState<"team" | "match" | "venue" | "court" | null>(null);
+  const [savingSetup, setSavingSetup] = useState<"team" | "match" | "venue" | "court" | "pairingAction" | null>(null);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string; code?: string } | null>(null);
 
   async function loadSchedule() {
@@ -1214,6 +1220,56 @@ function AdminTournamentSchedulePage({ tournamentId }: { tournamentId: string })
       setMatchForm(createScheduledMatchFormState());
       await loadSchedule();
       setMessage({ tone: "success", text: "Scheduled match created." });
+    } catch (error) {
+      setMessage(toUiMessage(error));
+    } finally {
+      setSavingSetup(null);
+    }
+  }
+
+  function openPairingAction(mode: "edit" | "postpone" | "cancel") {
+    if (!selectedMatch) return;
+    setPairingActionMode(mode);
+    setEditScheduledAt(selectedMatch.scheduledAt ? selectedMatch.scheduledAt.slice(0, 16) : "");
+    setEditCourtId(selectedMatch.courtId ?? "");
+    setEditRoundLabel(selectedMatch.roundLabel ?? "");
+    setPairingActionReason("");
+    setConfirmCancelChecked(false);
+  }
+
+  async function handlePairingActionSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedMatch || pairingActionMode === "none") return;
+    setSavingSetup("pairingAction");
+    setMessage({ tone: "success", text: "Updating match pairing..." });
+    try {
+      const normalizedScheduledAt = editScheduledAt.trim()
+        ? new Date(editScheduledAt).toISOString()
+        : null;
+      if (pairingActionMode === "edit") {
+        await api.updateMatchSchedule(selectedMatch.matchId, {
+          scheduledAt: normalizedScheduledAt,
+          courtId: editCourtId || null,
+          roundLabel: editRoundLabel.trim() || null,
+          reason: pairingActionReason.trim() || null
+        });
+        setMessage({ tone: "success", text: "Match schedule updated." });
+      } else if (pairingActionMode === "postpone") {
+        await api.postponeMatch(selectedMatch.matchId, {
+          scheduledAt: normalizedScheduledAt,
+          reason: pairingActionReason.trim()
+        });
+        setMessage({ tone: "success", text: "Match postponed." });
+      } else if (pairingActionMode === "cancel") {
+        await api.cancelMatch(selectedMatch.matchId, {
+          reason: pairingActionReason.trim()
+        });
+        setMessage({ tone: "success", text: "Match cancelled." });
+      }
+      setPairingActionMode("none");
+      setPairingActionReason("");
+      setConfirmCancelChecked(false);
+      await loadSchedule();
     } catch (error) {
       setMessage(toUiMessage(error));
     } finally {
@@ -1530,7 +1586,70 @@ function AdminTournamentSchedulePage({ tournamentId }: { tournamentId: string })
                 >
                   Open existing match operations
                 </a>
+                <a
+                  className="button-link secondary"
+                  href={selectedMatch.operations?.officialsUrl ?? `/admin/matches/${encodeURIComponent(selectedMatch.matchId)}/officials`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate(selectedMatch.operations?.officialsUrl ?? `/admin/matches/${encodeURIComponent(selectedMatch.matchId)}/officials`);
+                  }}
+                >
+                  Assign Officials
+                </a>
+                <a
+                  className="button-link secondary"
+                  href={selectedMatch.operations?.rostersUrl ?? `/admin/matches/${encodeURIComponent(selectedMatch.matchId)}/rosters`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate(selectedMatch.operations?.rostersUrl ?? `/admin/matches/${encodeURIComponent(selectedMatch.matchId)}/rosters`);
+                  }}
+                >
+                  Setup Roster
+                </a>
+                <a
+                  className="button-link secondary"
+                  href={selectedMatch.operations?.lineupUrl ?? `/admin/matches/${encodeURIComponent(selectedMatch.matchId)}/lineup`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate(selectedMatch.operations?.lineupUrl ?? `/admin/matches/${encodeURIComponent(selectedMatch.matchId)}/lineup`);
+                  }}
+                >
+                  Setup Lineup
+                </a>
               </div>
+              {selectedMatch.status !== "FINAL" && selectedMatch.status !== "CANCELLED" ? (
+                <div className="button-row" aria-label="Guarded pairing actions">
+                  <button type="button" className="secondary" disabled={savingSetup === "pairingAction"} onClick={() => openPairingAction("edit")}>Edit Schedule</button>
+                  {selectedMatch.status !== "LIVE" ? (
+                    <>
+                      <button type="button" className="secondary" disabled={savingSetup === "pairingAction"} onClick={() => openPairingAction("postpone")}>Postpone Match</button>
+                      <button type="button" className="danger" disabled={savingSetup === "pairingAction"} onClick={() => openPairingAction("cancel")}>Cancel Match</button>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+              {pairingActionMode !== "none" ? (
+                <form className="inline-panel stack" aria-label="Pairing action form" onSubmit={(event) => void handlePairingActionSubmit(event)}>
+                  <h3>{pairingActionMode === "edit" ? "Edit Match Schedule" : pairingActionMode === "postpone" ? "Postpone Match" : "Cancel Match"}</h3>
+                  {pairingActionMode === "edit" || pairingActionMode === "postpone" ? (
+                    <label>Scheduled Date/Time<input type="datetime-local" value={editScheduledAt} onChange={(event) => setEditScheduledAt(event.target.value)} /></label>
+                  ) : null}
+                  {pairingActionMode === "edit" ? (
+                    <>
+                      <label>Court<select value={editCourtId} onChange={(event) => setEditCourtId(event.target.value)}><option value="">No court assigned</option>{courtOptions.map((option) => (<option key={option.value} value={option.value}>{option.label}</option>))}</select></label>
+                      <label>Round / Match Code<input type="text" value={editRoundLabel} maxLength={80} onChange={(event) => setEditRoundLabel(event.target.value)} /></label>
+                    </>
+                  ) : null}
+                  <label>{pairingActionMode === "edit" ? "Audit Reason (optional)" : "Audit Reason (required)"}<input type="text" value={pairingActionReason} required={pairingActionMode !== "edit"} minLength={pairingActionMode !== "edit" ? 3 : undefined} maxLength={300} placeholder="Explain why this pairing is being changed" onChange={(event) => setPairingActionReason(event.target.value)} /></label>
+                  {pairingActionMode === "cancel" ? (
+                    <label className="checkbox-label"><input type="checkbox" checked={confirmCancelChecked} onChange={(event) => setConfirmCancelChecked(event.target.checked)} />Confirm match cancellation (audited and hidden from public schedule)</label>
+                  ) : null}
+                  <div className="button-row">
+                    <button type="submit" disabled={savingSetup === "pairingAction" || (pairingActionMode !== "edit" && pairingActionReason.trim().length < 3) || (pairingActionMode === "cancel" && !confirmCancelChecked)}>{savingSetup === "pairingAction" ? "Saving..." : "Confirm Action"}</button>
+                    <button type="button" className="secondary" onClick={() => setPairingActionMode("none")}>Dismiss</button>
+                  </div>
+                </form>
+              ) : null}
             </div>
           ) : <p className="muted">Select a match to view its schedule and operation link. This view does not change pairings.</p>}
         </section>

@@ -472,7 +472,7 @@ export type VenueSummary = {
 export type ScheduleConflictWarning = {
   conflictId: string;
   severity: "WARNING";
-  type: "SAME_COURT_SAME_TIME" | "LEGACY_SAME_COURT_SAME_TIME";
+  type: "SAME_COURT_SAME_TIME" | "LEGACY_SAME_COURT_SAME_TIME" | "TEAM_TIME_CONFLICT";
   message: string;
   matchId: string;
   conflictingMatchId: string;
@@ -1018,6 +1018,29 @@ export const createTournamentMatchSchema = z.object({
   path: ["awayTeamId"]
 });
 
+export const updateMatchScheduleSchema = z.object({
+  homeTeamId: z.string().uuid().optional(),
+  awayTeamId: z.string().uuid().optional(),
+  scheduledAt: z.string().datetime().nullable().optional(),
+  courtId: z.string().uuid().nullable().optional(),
+  roundLabel: z.string().trim().min(1).max(80).nullable().optional(),
+  courtLabel: z.string().trim().min(1).max(80).nullable().optional(),
+  venueLabel: z.string().trim().min(1).max(200).nullable().optional(),
+  reason: z.string().trim().min(3).max(300).nullable().optional()
+}).refine((value) => !value.homeTeamId || !value.awayTeamId || value.homeTeamId !== value.awayTeamId, {
+  message: "Home and away teams must be different",
+  path: ["awayTeamId"]
+});
+
+export const postponeMatchSchema = z.object({
+  scheduledAt: z.string().datetime().nullable().optional(),
+  reason: z.string().trim().min(3).max(300)
+});
+
+export const cancelMatchSchema = z.object({
+  reason: z.string().trim().min(3).max(300)
+});
+
 export const displayBackgroundStyleSchema = z.enum([
   "DEFAULT_ARENA",
   "SOLID",
@@ -1557,6 +1580,9 @@ export type CreateTeamRequest = z.infer<typeof createTeamSchema>;
 export type CreateVenueRequest = z.infer<typeof createVenueSchema>;
 export type CreateCourtRequest = z.infer<typeof createCourtSchema>;
 export type CreateTournamentMatchRequest = z.infer<typeof createTournamentMatchSchema>;
+export type UpdateMatchScheduleRequest = z.infer<typeof updateMatchScheduleSchema>;
+export type PostponeMatchRequest = z.infer<typeof postponeMatchSchema>;
+export type CancelMatchRequest = z.infer<typeof cancelMatchSchema>;
 export type TournamentDisplayThemeInput = z.infer<typeof tournamentDisplayThemeSchema>;
 export type TeamDisplayProfileInput = z.infer<typeof teamDisplayProfileSchema>;
 export type MatchDisplayOverrideInput = z.infer<typeof matchDisplayOverrideSchema>;

@@ -1,14 +1,17 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "mysql2/promise";
 import {
+  cancelMatchSchema,
   createCourtSchema,
   teamDisplayProfileSchema,
   createTeamSchema,
   createTournamentMatchSchema,
   createTournamentSchema,
+  postponeMatchSchema,
   tournamentDisplayThemeSchema,
   createVenueSchema,
   reasonCodes,
+  updateMatchScheduleSchema,
   type ReasonCode
 } from "@basket-scoreboard/api-contracts";
 import type { AuthenticatedUser } from "../auth/sessionAuth.js";
@@ -21,10 +24,13 @@ import {
 } from "../tournaments/tournamentScheduleService.js";
 import { getTournamentStandings } from "../tournaments/tournamentStandingsService.js";
 import {
+  cancelScheduledTournamentMatch,
   createScheduledTournamentMatch,
   createTournamentSetup,
   createTournamentSetupTeam,
-  listTournamentSetupTeams
+  listTournamentSetupTeams,
+  postponeScheduledTournamentMatch,
+  updateScheduledTournamentMatch
 } from "../tournaments/tournamentSetupService.js";
 import {
   createCourtSetup,
@@ -207,7 +213,102 @@ export function registerTournamentRoutes(
       }
 
       const input = createTournamentMatchSchema.parse(request.body);
-      const result = await createScheduledTournamentMatch(pool, request.params.tournamentId, input);
+      const result = await createScheduledTournamentMatch(
+        pool,
+        request.params.tournamentId,
+        input,
+        request.user as AuthenticatedUser
+      );
+      if (!result.ok) {
+        return reply
+          .status(result.statusCode)
+          .send(apiError(result.reasonCode as ReasonCode, result.message));
+      }
+
+      return reply.status(result.statusCode).send({
+        ok: true,
+        data: result.value
+      });
+    }
+  );
+
+  app.patch<{ Params: { matchId: string } }>(
+    "/api/v1/matches/:matchId/schedule",
+    {
+      preHandler: [auth.requireAuth, auth.requireCsrf]
+    },
+    async (request, reply) => {
+      if (!requireAdmin(request, reply)) {
+        return;
+      }
+
+      const input = updateMatchScheduleSchema.parse(request.body);
+      const result = await updateScheduledTournamentMatch(
+        pool,
+        request.params.matchId,
+        input,
+        request.user as AuthenticatedUser
+      );
+      if (!result.ok) {
+        return reply
+          .status(result.statusCode)
+          .send(apiError(result.reasonCode as ReasonCode, result.message));
+      }
+
+      return reply.status(result.statusCode).send({
+        ok: true,
+        data: result.value
+      });
+    }
+  );
+
+  app.post<{ Params: { matchId: string } }>(
+    "/api/v1/matches/:matchId/postpone",
+    {
+      preHandler: [auth.requireAuth, auth.requireCsrf]
+    },
+    async (request, reply) => {
+      if (!requireAdmin(request, reply)) {
+        return;
+      }
+
+      const input = postponeMatchSchema.parse(request.body);
+      const result = await postponeScheduledTournamentMatch(
+        pool,
+        request.params.matchId,
+        input,
+        request.user as AuthenticatedUser
+      );
+      if (!result.ok) {
+        return reply
+          .status(result.statusCode)
+          .send(apiError(result.reasonCode as ReasonCode, result.message));
+      }
+
+      return reply.status(result.statusCode).send({
+        ok: true,
+        data: result.value
+      });
+    }
+  );
+
+  app.post<{ Params: { matchId: string } }>(
+    "/api/v1/matches/:matchId/cancel",
+    {
+      preHandler: [auth.requireAuth, auth.requireCsrf]
+    },
+    async (request, reply) => {
+      if (!requireAdmin(request, reply)) {
+        return;
+      }
+
+      const input = cancelMatchSchema.parse(request.body);
+      const result = await cancelScheduledTournamentMatch(
+        pool,
+        request.params.matchId,
+        input,
+        request.user as AuthenticatedUser
+      );
       if (!result.ok) {
         return reply
           .status(result.statusCode)

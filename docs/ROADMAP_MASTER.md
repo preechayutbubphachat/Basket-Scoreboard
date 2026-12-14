@@ -99,8 +99,8 @@ Use only these status values:
 | RM-06 | Foul Control Dashboard | `INTEGRATED` |
 | RM-07 | Timeout Dashboard | `INTEGRATED` |
 | RM-08 | Lineup / Roster Dashboard | `INTEGRATED` |
-| RM-09 | Match Pairing Dashboard | `CURRENT` |
-| RM-10 | Court Operations Dashboard | `PENDING` |
+| RM-09 | Match Pairing Dashboard | `INTEGRATED` |
+| RM-10 | Court Operations Dashboard | `CURRENT` |
 | RM-11 | Match Summary Dashboard | `PENDING` |
 | RM-12 | Historical Replay Dashboard | `PENDING` |
 | RM-13 | Admin Tournament Dashboard | `PENDING` |
@@ -175,11 +175,13 @@ RM-08-D1 = DISCOVERY COMPLETE
 RM-08 baseline projection Task 004 = INTEGRATED at 53fc594ee6da2d40868f046cec0fca8035a2c566
 RM-08 security remediation Task 006 (H-ARCH-001) + PR #6-#11 = INTEGRATED at ec09074
 RM-08 Product Owner policy decisions (lock/captain/eligibility/correction) = APPROVED (`docs/rules/RM08_ROSTER_POLICY_DECISIONS.md`)
-RM-09 = CURRENT
+RM-09 = INTEGRATED
 RM-09-D1 = DISCOVERY COMPLETE (`docs/design/RM09_D1_MATCH_PAIRING_DISCOVERY.md`)
-RM-09-P1 = PENDING (READY FOR AUTHORIZATION: Guarded Pairing Edit, Postpone, Cancel API & Team-Conflict Detection)
-RM-10 through RM-18 = PENDING
-Next safe step: RM-09-P1 - Guarded Pairing Edit, Postpone, Cancel API & Team-Conflict Detection (no DB migration or event-model change required)
+RM-09-P1 = IMPLEMENTATION COMPLETE (Guarded Pairing Edit, Postpone, Cancel API, Audit Trail & Team-Conflict Detection)
+RM-09-P2 = IMPLEMENTATION COMPLETE (Pairing Dashboard UI Actions & Officials/Roster/Lineup Quick Links)
+RM-10 = CURRENT
+RM-11 through RM-18 = PENDING
+Next safe step: RM-10-D1 - Court Operations Dashboard discovery and contract/visual gap audit
 ```
 
 ## 6. Straight-Line Diagram
@@ -468,22 +470,18 @@ There is no parallel top-level path.
 
 ### RM-09 - Match Pairing Dashboard
 
-- Current milestone state: `CURRENT`; `RM-09-D1` is `DISCOVERY COMPLETE` (`docs/design/RM09_D1_MATCH_PAIRING_DISCOVERY.md`, baseline `c77271d`).
+- Current milestone state: `INTEGRATED`; `RM-09-D1`, `RM-09-P1`, and `RM-09-P2` completed on `2026-12-14`.
+- Delivery evidence:
+  - `RM-09-D1`: `docs/design/RM09_D1_MATCH_PAIRING_DISCOVERY.md` (`2ea9f45`)
+  - `RM-09-P1`: Added `PATCH /api/v1/matches/:matchId/schedule`, `POST /api/v1/matches/:matchId/postpone`, `POST /api/v1/matches/:matchId/cancel` (ADMIN + CSRF + `audit_logs`, zero DB migration, hard-blocking team edits/postpone/cancel on `LIVE`/`FINAL`/event-bearing matches), added create-match audit trail, and added `TEAM_TIME_CONFLICT` detection while ignoring `CANCELLED`/`POSTPONED` matches.
+  - `RM-09-P2`: Wired `updateMatchSchedule`, `postponeMatch`, `cancelMatch` in `apiClient.ts` and added guarded Edit/Postpone/Cancel controls (with mandatory reason and explicit cancel confirmation) plus Officials/Roster/Lineup quick links in `AdminTournamentSchedulePage` (`bsb-pairing-review`).
+  - Tests: `tests/api/rm09-match-pairing-actions.test.ts` (6 tests), `tests/web/rm09-match-pairing-ui.test.ts` (2 tests), full `npm test`, `npm run build`, `npm run build:single`, and event-store guard search passed.
 - Objective: provide real schedule pairing, readiness, court, official assignment, and guarded admin actions.
 - Visual target: `Match Pairing Dashboard.png`.
 - Intended roles: public viewer, operator, and admin with role-specific surfaces.
-- Current implementation state: tournament schedule, PR #11 pairing UI (`AdminTournamentSchedulePage` + `bsb-pairing-review`), court-time conflict warnings, and operator match-list routes exist; guarded edit/postpone/cancel APIs, team-overlap conflict detection, create-match audit logging, and pairing UI action controls remain to be delivered in `RM-09-P1` and `RM-09-P2`.
-- Domain dependencies: tournaments, stages/groups (deferred to RM-13), teams, matches, rosters, officials, courts.
-- API/socket dependencies: existing schedule/create APIs plus bounded `RM-09-P1` protected endpoints (`PATCH /api/v1/matches/:matchId/schedule`, `POST /api/v1/matches/:matchId/postpone`, `POST /api/v1/matches/:matchId/cancel`); no socket change required.
-- Database dependencies: existing competition, match, roster, court, assignment, and `audit_logs` tables (no migration required for P1).
-- Security: public published rows only (`SCHEDULED`, `LIVE`, `FINAL`); admin writes server-authorized (ADMIN + CSRF) and audited; hard block on team edits/cancel for `LIVE`/`FINAL` matches or matches with `match_events`.
-- Acceptance: real pairing rows, filters, readiness, selected-match detail, guarded edit/postpone/cancel operations, conflict warnings.
-- Tests: publication filtering, role scopes, incomplete data, court & team conflicts, confirmation/reason enforcement, responsive layout.
-- Production gate: real tournament data and audit verification.
-- Known blockers: none for `RM-09-P1`; `RM-09-P1` is ready for explicit start authorization.
-- Source requirements: tournament scheduling policy (local/admin governed).
-- Next safe step: `RM-09-P1 - Guarded Pairing Edit, Postpone, Cancel API & Team-Conflict Detection`.
-- Next milestone: RM-10.
+- Production gate: real tournament data and audit verification (separate from `INTEGRATED`).
+- Known blockers: none for `INTEGRATED` closure; responsive browser screenshot verification remains a production/UI QA step.
+- Next milestone: RM-10 (`CURRENT`).
 
 ### RM-10 - Court Operations Dashboard
 

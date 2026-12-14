@@ -44,6 +44,7 @@ type ScheduleRow = RowDataPacket & {
   away_team_id: string | null;
   away_team_name: string | null;
   match_status: string | null;
+  match_metadata?: unknown | null;
   projection_data: unknown | null;
   last_event_seq: number | string | null;
 };
@@ -122,6 +123,7 @@ export async function getTournamentSchedule(
       m.away_team_id,
       away.name AS away_team_name,
       m.status AS match_status,
+      m.metadata AS match_metadata,
       mp.projection_data,
       mp.last_event_seq
     FROM matches m
@@ -246,10 +248,16 @@ async function decoratePublicScheduleRows(
 
 function serializeScheduleRow(row: ScheduleRow): TournamentScheduleMatch {
   const projection = row.projection_data ? parseJsonField<ProjectionLike>(row.projection_data) ?? {} : {};
+  const metadata = row.match_metadata ? parseJsonField<{ postponed?: unknown }>(row.match_metadata) ?? {} : {};
   const projectedStatus = stringOrNull(projection.status);
-  const status = projectedStatus === "READY" && row.match_status
-    ? row.match_status
-    : projectedStatus ?? row.match_status ?? "SCHEDULED";
+  const rawMatchStatus = row.match_status === "DRAFT" && metadata.postponed === true
+    ? "POSTPONED"
+    : row.match_status;
+  const status = rawMatchStatus === "CANCELLED" || rawMatchStatus === "POSTPONED"
+    ? rawMatchStatus
+    : projectedStatus === "READY" && rawMatchStatus
+      ? rawMatchStatus
+      : projectedStatus ?? rawMatchStatus ?? "SCHEDULED";
   const currentSeq = numberOrDefault(projection.currentSeq, numberOrDefault(row.last_event_seq, 0));
   const gameClockRemainingMs = numberOrDefault(
     projection.gameClock?.remainingMs,
@@ -371,46 +379,64 @@ function deriveScheduleConflicts(matches: TournamentScheduleMatch[]) {
 
   for (let index = 0; index < matches.length; index += 1) {
     const current = matches[index]!;
+    if (isInactiveScheduleStatus(current.status)) {
+      continue;
+    }
     for (let compareIndex = index + 1; compareIndex < matches.length; compareIndex += 1) {
       const candidate = matches[compareIndex]!;
-      const conflictType = getScheduleConflictType(current, candidate);
-      if (!conflictType || !current.scheduledAt) {
+      if (isInactiveScheduleStatus(candidate.status)) {
+        continue;
+      }
+      const conflictTypes = getScheduleConflictTypes(current, candidate);
+      if (conflictTypes.length === 0 || !current.scheduledAt) {
         continue;
       }
 
-      const currentWarning = buildConflictWarning(current, candidate, conflictType);
-      const candidateWarning = buildConflictWarning(candidate, current, conflictType);
-      conflictsByMatchId.set(current.matchId, [...(conflictsByMatchId.get(current.matchId) ?? []), currentWarning]);
-      conflictsByMatchId.set(candidate.matchId, [...(conflictsByMatchId.get(candidate.matchId) ?? []), candidateWarning]);
+      for (const conflictType of conflictTypes) {
+        const currentWarning = buildConflictWarning(current, candidate, conflictType);
+        const candidateWarning = buildConflictWarning(candidate, current, conflictType);
+        conflictsByMatchId.set(current.matchId, [...(conflictsByMatchId.get(current.matchId) ?? []), currentWarning]);
+        conflictsByMatchId.set(candidate.matchId, [...(conflictsByMatchId.get(candidate.matchId) ?? []), candidateWarning]);
+      }
     }
   }
 
   return conflictsByMatchId;
 }
 
-function getScheduleConflictType(
+function isInactiveScheduleStatus(status: string) {
+  return status === "CANCELLED" || status === "POSTPONED";
+}
+
+function getScheduleConflictTypes(
   first: TournamentScheduleMatch,
   second: TournamentScheduleMatch
-): ScheduleConflictWarning["type"] | null {
+): ScheduleConflictWarning["type"][] {
   if (!first.scheduledAt || first.scheduledAt !== second.scheduledAt) {
-    return null;
+    return [];
   }
+
+  const types: ScheduleConflictWarning["type"][] = [];
 
   if (first.courtId && second.courtId && first.courtId === second.courtId) {
-    return "SAME_COURT_SAME_TIME";
-  }
-
-  if (!first.courtId && !second.courtId) {
+    types.push("SAME_COURT_SAME_TIME");
+  } else if (!first.courtId && !second.courtId) {
     const firstVenue = normalizeLabel(first.venueLabel);
     const secondVenue = normalizeLabel(second.venueLabel);
     const firstCourt = normalizeLabel(first.courtLabel);
     const secondCourt = normalizeLabel(second.courtLabel);
     if (firstVenue && firstVenue === secondVenue && firstCourt && firstCourt === secondCourt) {
-      return "LEGACY_SAME_COURT_SAME_TIME";
+      types.push("LEGACY_SAME_COURT_SAME_TIME");
     }
   }
 
-  return null;
+  const firstTeamIds = [first.homeTeamId, first.awayTeamId].filter((id): id is string => Boolean(id));
+  const secondTeamIds = new Set([second.homeTeamId, second.awayTeamId].filter((id): id is string => Boolean(id)));
+  if (firstTeamIds.some((teamId) => secondTeamIds.has(teamId))) {
+    types.push("TEAM_TIME_CONFLICT");
+  }
+
+  return types;
 }
 
 function buildConflictWarning(
@@ -419,11 +445,16 @@ function buildConflictWarning(
   type: ScheduleConflictWarning["type"]
 ): ScheduleConflictWarning {
   const conflictingLabel = `${conflictingMatch.homeTeamName} vs ${conflictingMatch.awayTeamName}`;
+  const isTeamConflict = type === "TEAM_TIME_CONFLICT";
   return {
-    conflictId: `${match.matchId}:${conflictingMatch.matchId}:${match.scheduledAt}`,
+    conflictId: isTeamConflict
+      ? `${match.matchId}:${conflictingMatch.matchId}:${type}:${match.scheduledAt}`
+      : `${match.matchId}:${conflictingMatch.matchId}:${match.scheduledAt}`,
     severity: "WARNING",
     type,
-    message: `Same court and scheduled time as match ${conflictingLabel}.`,
+    message: isTeamConflict
+      ? `Same team and scheduled time as match ${conflictingLabel}.`
+      : `Same court and scheduled time as match ${conflictingLabel}.`,
     matchId: match.matchId,
     conflictingMatchId: conflictingMatch.matchId,
     scheduledAt: match.scheduledAt ?? "",
