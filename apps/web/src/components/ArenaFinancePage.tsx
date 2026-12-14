@@ -43,8 +43,8 @@ export function ArenaFinancePage() {
     setError(null);
     try {
       const [sumRes, listRes] = await Promise.all([
-        fetch(`${getDefaultApiBaseUrl()}/api/v1/finance/summary`, { credentials: "include" }),
-        fetch(`${getDefaultApiBaseUrl()}/api/v1/finance/entries`, { credentials: "include" })
+        fetch(`${getDefaultApiBaseUrl()}/finance/summary`, { credentials: "include" }),
+        fetch(`${getDefaultApiBaseUrl()}/finance/entries`, { credentials: "include" })
       ]);
       if (sumRes.status === 403 || listRes.status === 403) {
         setError(
@@ -77,7 +77,7 @@ export function ArenaFinancePage() {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (csrfToken) headers["x-csrf-token"] = csrfToken;
 
-    const res = await fetch(`${getDefaultApiBaseUrl()}/api/v1/finance/entries`, {
+    const res = await fetch(`${getDefaultApiBaseUrl()}/finance/entries`, {
       method: "POST",
       credentials: "include",
       headers,
@@ -101,7 +101,7 @@ export function ArenaFinancePage() {
   async function onReviewEntry(id: string, action: "APPROVE" | "REJECT") {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (csrfToken) headers["x-csrf-token"] = csrfToken;
-    await fetch(`${getDefaultApiBaseUrl()}/api/v1/finance/entries/${encodeURIComponent(id)}/review`, {
+    await fetch(`${getDefaultApiBaseUrl()}/finance/entries/${encodeURIComponent(id)}/review`, {
       method: "POST",
       credentials: "include",
       headers,

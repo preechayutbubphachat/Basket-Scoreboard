@@ -73,7 +73,7 @@ export function ArenaUserProfilePage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${getDefaultApiBaseUrl()}/api/v1/user/dashboard`, {
+      const res = await fetch(`${getDefaultApiBaseUrl()}/user/dashboard`, {
         credentials: "include"
       });
       if (!res.ok) {
@@ -102,7 +102,7 @@ export function ArenaUserProfilePage() {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (csrfToken) headers["x-csrf-token"] = csrfToken;
 
-    const res = await fetch(`${getDefaultApiBaseUrl()}/api/v1/user/profile`, {
+    const res = await fetch(`${getDefaultApiBaseUrl()}/user/profile`, {
       method: "PUT",
       credentials: "include",
       headers,
@@ -122,7 +122,7 @@ export function ArenaUserProfilePage() {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (csrfToken) headers["x-csrf-token"] = csrfToken;
 
-    const res = await fetch(`${getDefaultApiBaseUrl()}/api/v1/auth/permission-requests`, {
+    const res = await fetch(`${getDefaultApiBaseUrl()}/auth/permission-requests`, {
       method: "POST",
       credentials: "include",
       headers,
@@ -145,7 +145,7 @@ export function ArenaUserProfilePage() {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (csrfToken) headers["x-csrf-token"] = csrfToken;
     await fetch(
-      `${getDefaultApiBaseUrl()}/api/v1/auth/permission-requests/${encodeURIComponent(requestId)}/review`,
+      `${getDefaultApiBaseUrl()}/auth/permission-requests/${encodeURIComponent(requestId)}/review`,
       {
         method: "POST",
         credentials: "include",

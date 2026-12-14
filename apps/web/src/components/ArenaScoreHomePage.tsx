@@ -98,9 +98,9 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
       setLoading(true);
       try {
         const [tRes, sRes, dRes] = await Promise.all([
-          fetch(`${base}/api/v1/public/tournaments`).catch(() => null),
-          fetch(`${base}/api/v1/sponsors`).catch(() => null),
-          fetch(`${base}/api/v1/donations`).catch(() => null)
+          fetch(`${base}/public/tournaments`).catch(() => null),
+          fetch(`${base}/sponsors`).catch(() => null),
+          fetch(`${base}/donations`).catch(() => null)
         ]);
 
         let loadedTournaments: PublicTournament[] = [];
@@ -126,7 +126,7 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
           loadedTournaments.slice(0, 8).map(async (t) => {
             try {
               const r = await fetch(
-                `${base}/api/v1/public/tournaments/${encodeURIComponent(t.tournamentId)}/schedule`
+                `${base}/public/tournaments/${encodeURIComponent(t.tournamentId)}/schedule`
               );
               if (!r.ok) return [] as PublicScheduleMatch[];
               const json = (await r.json()) as { data?: { matches?: PublicScheduleMatch[] } };
@@ -190,7 +190,7 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
 
     setSubmittingDonation(true);
     try {
-      const res = await fetch(`${getDefaultApiBaseUrl()}/api/v1/donations`, {
+      const res = await fetch(`${getDefaultApiBaseUrl()}/donations`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
