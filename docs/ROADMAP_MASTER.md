@@ -180,8 +180,10 @@ RM-09-D1 = DISCOVERY COMPLETE (`docs/design/RM09_D1_MATCH_PAIRING_DISCOVERY.md`)
 RM-09-P1 = IMPLEMENTATION COMPLETE (Guarded Pairing Edit, Postpone, Cancel API, Audit Trail & Team-Conflict Detection)
 RM-09-P2 = IMPLEMENTATION COMPLETE (Pairing Dashboard UI Actions & Officials/Roster/Lineup Quick Links)
 RM-10 = CURRENT
+RM-10-D1 = DISCOVERY COMPLETE (`docs/design/RM10_D1_COURT_OPERATIONS_DISCOVERY.md`)
+RM-10-P1 = PENDING (READY FOR AUTHORIZATION: Court Operations Read Model & Guarded Court Update API)
 RM-11 through RM-18 = PENDING
-Next safe step: RM-10-D1 - Court Operations Dashboard discovery and contract/visual gap audit
+Next safe step: RM-10-P1 - Court Operations Read Model & Guarded Court Update API (no DB migration or event-model change required)
 ```
 
 ## 6. Straight-Line Diagram
@@ -485,19 +487,21 @@ There is no parallel top-level path.
 
 ### RM-10 - Court Operations Dashboard
 
+- Current milestone state: `CURRENT`; `RM-10-D1` is `DISCOVERY COMPLETE` (`docs/design/RM10_D1_COURT_OPERATIONS_DISCOVERY.md`, baseline `ec68995`).
 - Objective: provide venue/court readiness, assignment timeline, staff/display health, and safe actions.
 - Visual target: `Court Dashboard.png`.
 - Intended roles: admin, venue manager if approved, match coordinator.
-- Current implementation state: dedicated court dashboard route/component is `NOT IMPLEMENTED`.
+- Current implementation state: `venues`, `courts`, `display_screens`, and `PATCH /api/v1/matches/:matchId/schedule` exist; dedicated Court Operations read model (`GET /api/v1/admin/courts/operations`), guarded court active toggle (`PATCH /api/v1/courts/:courtId`), and `/admin/courts` UI remain to be delivered in `RM-10-P1` and `RM-10-P2`.
 - Domain dependencies: venue, court, schedule, display screens, assignments, readiness.
-- API/socket dependencies: venue/court/readiness/device-health contracts require discovery; no invented endpoint.
-- Database dependencies: existing venue/court schema plus any approved readiness model.
-- Security: protected operational data; public display status must not leak device/session identifiers.
-- Acceptance: real court cards/timeline/readiness, conflicts, safe assignment actions, audit trail.
-- Tests: role denial, conflict states, device/public boundary, responsive tablet layout.
+- API/socket dependencies: bounded `RM-10-P1` ADMIN endpoints (`GET /api/v1/admin/courts/operations`, `PATCH /api/v1/courts/:courtId`); hardware heartbeat remains honestly `NOT_INSTRUMENTED` (no fabricated telemetry).
+- Database dependencies: existing `venues`, `courts`, `matches`, `match_officials`, `display_screens`, and `audit_logs` tables (no migration required for P1/P2).
+- Security: ADMIN-only protected operational data; public display status must not leak device/session identifiers; court deactivation hard-blocked while a `LIVE` match is assigned.
+- Acceptance: real court cards/timeline/readiness, conflicts, safe assignment/reassignment actions, audit trail.
+- Tests: role denial, conflict states, live-match deactivation block, unassigned-court queue, responsive layout.
 - Production gate: real multi-court data verification.
-- Known blockers: readiness and device-health contracts.
-- Source requirements: venue operating policy.
+- Known blockers: none for `RM-10-P1`; ready for explicit start authorization.
+- Source requirements: venue operating policy (local/admin governed).
+- Next safe step: `RM-10-P1 - Court Operations Read Model & Guarded Court Update API`.
 - Next milestone: RM-11.
 
 ### RM-11 - Match Summary Dashboard
