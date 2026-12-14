@@ -20,7 +20,20 @@ const assetContentTypes: Record<string, string> = {
   ".webp": "image/webp"
 };
 
-const browserRoutePrefixes = ["/admin", "/login", "/operator", "/public/display", "/public/match-summary", "/public/scoreboard", "/public/tournaments"];
+const browserRoutePrefixes = [
+  "/admin",
+  "/donations",
+  "/finance",
+  "/login",
+  "/operator",
+  "/profile",
+  "/public/display",
+  "/public/match-summary",
+  "/public/scoreboard",
+  "/public/standings",
+  "/public/tournaments",
+  "/sponsors"
+];
 
 export function registerSpaFallback(
   app: FastifyInstance,

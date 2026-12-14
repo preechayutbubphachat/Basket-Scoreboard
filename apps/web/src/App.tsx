@@ -42,6 +42,10 @@ import { ClockWorkspace } from "./components/ClockWorkspace";
 import { LiveMatchShell } from "./components/LiveMatchShell";
 import { AdminCourtOperationsPage } from "./components/AdminCourtOperationsPage";
 import { PublicMatchSummaryPage } from "./components/PublicMatchSummaryPage";
+import { ArenaScoreShell } from "./components/ArenaScoreShell";
+import { ArenaScoreHomePage } from "./components/ArenaScoreHomePage";
+import { ArenaUserProfilePage } from "./components/ArenaUserProfilePage";
+import { ArenaFinancePage } from "./components/ArenaFinancePage";
 import { ScoreWorkspace } from "./components/ScoreWorkspace";
 import { buildScoreWorkspaceFacts } from "./lib/scoreWorkspaceFacts";
 import { ScoreCorrectionWorkspace } from "./components/ScoreCorrectionWorkspace";
@@ -385,6 +389,11 @@ type Route =
   | { name: "public-match-summary"; matchId: string }
   | { name: "public-scoreboard-display"; matchId: string }
   | { name: "public-tournaments" }
+  | { name: "public-standings" }
+  | { name: "sponsors" }
+  | { name: "donations" }
+  | { name: "profile" }
+  | { name: "finance" }
   | { name: "public-tournament-schedule"; tournamentId: string }
   | { name: "public-tournament-standings"; tournamentId: string }
   | { name: "unauthorized" };
@@ -554,6 +563,11 @@ function parseRoute(pathname: string): Route {
   if (pathname === "/admin/display-screens/new") return { name: "admin-display-screen-new" };
   if (pathname === "/operator/matches") return { name: "operator-matches" };
   if (pathname === "/public/tournaments" || pathname === "/public/schedule") return { name: "public-tournaments" };
+  if (pathname === "/public/standings") return { name: "public-standings" };
+  if (pathname === "/sponsors") return { name: "sponsors" };
+  if (pathname === "/donations") return { name: "donations" };
+  if (pathname === "/profile") return { name: "profile" };
+  if (pathname === "/finance") return { name: "finance" };
   if (pathname === "/unauthorized") return { name: "unauthorized" };
   return { name: "home" };
 }
@@ -8262,8 +8276,26 @@ function RoutedApp({ route }: { route: Route }) {
         return <PublicTournamentStandingsPage tournamentId={route.tournamentId} />;
       case "unauthorized":
         return <UnauthorizedPage />;
+      case "public-standings":
+        return <ArenaScoreHomePage initialTab="standings" />;
+      case "sponsors":
+        return <ArenaScoreHomePage initialTab="sponsors" />;
+      case "donations":
+        return <ArenaScoreHomePage initialTab="donations" />;
+      case "profile":
+        return (
+          <ProtectedRoute>
+            <ArenaUserProfilePage />
+          </ProtectedRoute>
+        );
+      case "finance":
+        return (
+          <ProtectedRoute requireAdmin>
+            <ArenaFinancePage />
+          </ProtectedRoute>
+        );
       case "home":
-        return <HomePage />;
+        return <ArenaScoreHomePage initialTab="today" />;
     }
   }, [foulQueue, route]);
 
@@ -8281,6 +8313,17 @@ function RoutedApp({ route }: { route: Route }) {
     route.name === "public-display-scene"
   ) {
     return content;
+  }
+
+  if (
+    route.name === "home" ||
+    route.name === "public-standings" ||
+    route.name === "sponsors" ||
+    route.name === "donations" ||
+    route.name === "profile" ||
+    route.name === "finance"
+  ) {
+    return <ArenaScoreShell pathname={window.location.pathname}>{content}</ArenaScoreShell>;
   }
 
   return <Shell>{content}</Shell>;
