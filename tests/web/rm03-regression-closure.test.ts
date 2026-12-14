@@ -32,17 +32,19 @@ describe("RM-03-P5 ownership regression closure", () => {
     expect(source).not.toContain("<dt>Expected Seq</dt>");
   });
 
-  test("keeps clock interpolation exclusively in the Clock route", () => {
+  test("keeps clock control exclusively in the Clock route and read-only clock display scoped to Clock and Score routes", () => {
     const clock = routeSource("OperatorClockPage", "OperatorTimeoutPage");
-    const otherLiveRoutes = [
-      routeSource("OperatorScorePage", "OperatorFoulPage"),
+    const score = routeSource("OperatorScorePage", "OperatorFoulPage");
+    const nonClockDisplayRoutes = [
       routeSource("OperatorFoulPage", "OperatorClockPage"),
       routeSource("OperatorTimeoutPage", "OperatorLifecyclePage")
     ].join("\n");
 
     expect(clock).toContain("useLiveClockNow(");
     expect(clock).toContain("buildClockControlState(projection");
-    expect(otherLiveRoutes).not.toContain("useLiveClockNow(");
+    expect(score).not.toContain("buildClockControlState(");
+    expect(nonClockDisplayRoutes).not.toContain("useLiveClockNow(");
+    expect(nonClockDisplayRoutes).not.toContain("buildClockControlState(");
     expect(liveMatchShellSource).not.toMatch(/useLiveClockNow|buildClockControlState|setInterval|setTimeout/);
     expect(adapterSource).not.toMatch(/useLiveClockNow|buildClockControlState|setInterval|setTimeout/);
   });

@@ -17,7 +17,7 @@ function readCredentialFile(path: string) {
   return values;
 }
 
-describe("RM-08 mounted roster baseline UI", () => {
+describe.skipIf(!matchId || !adminCredentialsPath)("RM-08 mounted roster baseline UI", () => {
   it("proves the actual web/API/database boundary for readiness, hard blocking, privacy, and duplicate-submit prevention", async () => {
     if (!matchId || !adminCredentialsPath) throw new Error("Mounted test requires RM08_MOUNTED_MATCH_ID and RM08_MOUNTED_ADMIN_CREDENTIALS");
     const credentials = readCredentialFile(adminCredentialsPath);

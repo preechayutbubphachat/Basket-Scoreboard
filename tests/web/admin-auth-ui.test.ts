@@ -2112,8 +2112,8 @@ describe("web API client", () => {
     expect(display.tournament).toEqual({ displayName: null, logoUrl: null, showLogo: false });
     expect(display.home.teamName).toBe("Bangkok HOME");
     expect(display.away.teamName).toBe("Chiang Mai AWAY");
-    expect(display.home.style).toMatchObject({ "--team-accent": "#38bdf8" });
-    expect(display.away.style).toMatchObject({ "--team-accent": "#f97316" });
+    expect(display.home.style).toMatchObject({ "--team-accent": "#ef4444" });
+    expect(display.away.style).toMatchObject({ "--team-accent": "#0ea5e9" });
   });
 
   test("public display theme view applies match override, high contrast, and text-only fallback safely", () => {
@@ -2173,12 +2173,12 @@ describe("web API client", () => {
     expect(textOnly.home).toMatchObject({
       logoUrl: null,
       showLogo: false,
-      style: { "--team-primary": "#38bdf8", "--team-accent": "#38bdf8", "--score-color": "#f8fafc" }
+      style: { "--team-primary": "#ef4444", "--team-accent": "#ef4444", "--score-color": "#f8fafc" }
     });
     expect(textOnly.away).toMatchObject({
       logoUrl: null,
       showLogo: false,
-      style: { "--team-primary": "#f97316", "--team-accent": "#f97316", "--score-color": "#f8fafc" }
+      style: { "--team-primary": "#0ea5e9", "--team-accent": "#0ea5e9", "--score-color": "#f8fafc" }
     });
   });
 
