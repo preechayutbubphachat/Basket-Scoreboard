@@ -1,9 +1,12 @@
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import type {
   MatchEventType,
+  MatchSummaryOutcome,
+  MatchSummaryPeriodBreakdown,
   MatchSummaryPlayer,
   MatchSummaryResponse,
   MatchSummaryTeam,
+  PublicMatchSummaryResponse,
   RosterStatus
 } from "@basket-scoreboard/api-contracts";
 import { getScoreboardProjectionView, listMatchEvents, type MatchEventRecord } from "./repositories.js";
@@ -34,6 +37,37 @@ export async function getMatchSummary(options: { pool: Pool; matchId: string }):
   }
 }
 
+export async function getPublicMatchSummary(options: {
+  pool: Pool;
+  matchId: string;
+}): Promise<PublicMatchSummaryResponse | null> {
+  const summary = await getMatchSummary(options);
+  if (!summary) {
+    return null;
+  }
+  if (summary.status !== "FINAL" && summary.status !== "FINISHED") {
+    return null;
+  }
+  const outcome = deriveFinalOutcome(summary.home.score, summary.away.score);
+  return {
+    matchId: summary.matchId,
+    status: summary.status,
+    outcome,
+    periodNumber: summary.periodNumber,
+    periodType: summary.periodType,
+    home: {
+      teamName: summary.home.teamName,
+      score: summary.home.score
+    },
+    away: {
+      teamName: summary.away.teamName,
+      score: summary.away.score
+    },
+    periodBreakdown: summary.periodBreakdown ?? [],
+    generatedAt: summary.generatedAt
+  };
+}
+
 export async function getMatchSummaryWithConnection(
   connection: PoolConnection,
   matchId: string
@@ -52,9 +86,13 @@ export async function getMatchSummaryWithConnection(
     applyEventToSummaryPlayers(event, players, unattributedPoints);
   }
 
+  const outcome = deriveSummaryOutcome(projection.status, projection.homeScore, projection.awayScore);
+  const periodBreakdown = derivePeriodBreakdown(events, projection.periodNumber);
+
   return {
     matchId,
     status: projection.status,
+    outcome,
     periodNumber: projection.periodNumber,
     periodType: projection.periodType ?? "REGULATION",
     currentSeq: projection.currentSeq,
@@ -78,6 +116,7 @@ export async function getMatchSummaryWithConnection(
       unattributedPoints: unattributedPoints.away,
       players: Array.from(players.values()).filter((player) => player.teamSide === "AWAY")
     }),
+    periodBreakdown,
     events: countEvents(events),
     generatedAt: new Date().toISOString()
   };
@@ -238,4 +277,101 @@ function numberOrDefault(value: unknown, fallback: number) {
 
 function stringOrNull(value: unknown) {
   return typeof value === "string" ? value : null;
+}
+
+function deriveFinalOutcome(homeScore: number, awayScore: number): "HOME_WIN" | "AWAY_WIN" | "TIE" {
+  if (homeScore > awayScore) return "HOME_WIN";
+  if (awayScore > homeScore) return "AWAY_WIN";
+  return "TIE";
+}
+
+function deriveSummaryOutcome(status: string, homeScore: number, awayScore: number): MatchSummaryOutcome {
+  if (status === "FINAL" || status === "FINISHED") {
+    return deriveFinalOutcome(homeScore, awayScore);
+  }
+  return "IN_PROGRESS";
+}
+
+function formatPeriodLabel(periodNumber: number, periodType: "REGULATION" | "OVERTIME") {
+  if (periodType === "OVERTIME" || periodNumber > 4) {
+    return `OT${Math.max(1, periodNumber - 4)}`;
+  }
+  return `Q${periodNumber}`;
+}
+
+function derivePeriodBreakdown(
+  events: MatchEventRecord[],
+  projectedPeriodNumber: number
+): MatchSummaryPeriodBreakdown[] {
+  const buckets = new Map<number, MatchSummaryPeriodBreakdown>();
+  const eventPeriodById = new Map<string, number>();
+
+  const ensurePeriod = (periodNumber: number, periodType?: "REGULATION" | "OVERTIME") => {
+    const safePeriod = Math.max(1, periodNumber);
+    const resolvedType: "REGULATION" | "OVERTIME" = periodType ?? (safePeriod > 4 ? "OVERTIME" : "REGULATION");
+    const existing = buckets.get(safePeriod);
+    if (existing) return existing;
+    const created: MatchSummaryPeriodBreakdown = {
+      periodNumber: safePeriod,
+      periodType: resolvedType,
+      label: formatPeriodLabel(safePeriod, resolvedType),
+      homePoints: 0,
+      awayPoints: 0,
+      homeFouls: 0,
+      awayFouls: 0
+    };
+    buckets.set(safePeriod, created);
+    return created;
+  };
+
+  let activePeriod = 1;
+  for (let p = 1; p <= Math.max(1, projectedPeriodNumber); p += 1) {
+    ensurePeriod(p);
+  }
+
+  for (const event of events) {
+    const data = (event.payload && typeof event.payload === "object")
+      ? (event.payload as Record<string, unknown>)
+      : {};
+
+    if (event.eventType === "PERIOD_STARTED" || event.eventType === "OVERTIME_STARTED") {
+      const nextPeriod = numberOrDefault(data.periodNumber, activePeriod);
+      const nextType = event.eventType === "OVERTIME_STARTED" || nextPeriod > 4 ? "OVERTIME" : "REGULATION";
+      activePeriod = Math.max(1, nextPeriod);
+      ensurePeriod(activePeriod, nextType);
+      eventPeriodById.set(event.eventId, activePeriod);
+      continue;
+    }
+
+    const explicitPeriod = typeof data.periodNumber === "number" && Number.isFinite(data.periodNumber)
+      ? Math.max(1, data.periodNumber)
+      : activePeriod;
+    eventPeriodById.set(event.eventId, explicitPeriod);
+    const targetEventId = typeof data.targetEventId === "string" ? data.targetEventId : null;
+    const targetPeriod = targetEventId && eventPeriodById.has(targetEventId)
+      ? eventPeriodById.get(targetEventId)!
+      : explicitPeriod;
+    const bucket = ensurePeriod(targetPeriod);
+    const teamSide = data.teamSide === "HOME" || data.teamSide === "AWAY" ? data.teamSide : null;
+
+    if (event.eventType === "SCORE_ADDED" && teamSide) {
+      const pts = numberOrDefault(data.points, 0);
+      if (teamSide === "HOME") bucket.homePoints += pts;
+      else bucket.awayPoints += pts;
+    } else if ((event.eventType === "SCORE_CORRECTED" || event.eventType === "SCORE_REMOVED_BY_CORRECTION") && teamSide) {
+      const delta = typeof data.pointsDelta === "number"
+        ? data.pointsDelta
+        : -Math.abs(numberOrDefault(data.points, numberOrDefault(data.removedPoints, 0)));
+      if (teamSide === "HOME") bucket.homePoints = Math.max(0, bucket.homePoints + delta);
+      else bucket.awayPoints = Math.max(0, bucket.awayPoints + delta);
+    } else if ((event.eventType === "PLAYER_FOUL_ADDED" || event.eventType === "TEAM_FOUL_ADDED") && teamSide) {
+      if (teamSide === "HOME") bucket.homeFouls += 1;
+      else bucket.awayFouls += 1;
+    } else if ((event.eventType === "PLAYER_FOUL_CORRECTED" || event.eventType === "TEAM_FOUL_CORRECTED") && teamSide) {
+      if (teamSide === "HOME") bucket.homeFouls = Math.max(0, bucket.homeFouls - 1);
+      else bucket.awayFouls = Math.max(0, bucket.awayFouls - 1);
+    }
+  }
+
+  return Array.from(buckets.values()).sort((a, b) => a.periodNumber - b.periodNumber);
 }

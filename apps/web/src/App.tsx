@@ -41,6 +41,7 @@ import { AuthenticatedDashboardShell, type AuthenticatedDashboardNavigationItem 
 import { ClockWorkspace } from "./components/ClockWorkspace";
 import { LiveMatchShell } from "./components/LiveMatchShell";
 import { AdminCourtOperationsPage } from "./components/AdminCourtOperationsPage";
+import { PublicMatchSummaryPage } from "./components/PublicMatchSummaryPage";
 import { ScoreWorkspace } from "./components/ScoreWorkspace";
 import { buildScoreWorkspaceFacts } from "./lib/scoreWorkspaceFacts";
 import { ScoreCorrectionWorkspace } from "./components/ScoreCorrectionWorkspace";
@@ -334,7 +335,7 @@ import {
   isPublicDisplayKioskMode,
   toPublicRecentActionDisplay
 } from "./lib/publicScoreboardDisplay";
-import { buildSummaryPlayerLabels, getSummaryTeamTotals } from "./lib/summaryControl";
+import { buildMatchSummaryCsv, buildSummaryPlayerLabels, formatSummaryOutcomeLabel, getSummaryTeamTotals } from "./lib/summaryControl";
 import {
   applyRealtimeProjectionUpdate,
   createPublicProjectionSocket,
@@ -381,6 +382,7 @@ type Route =
   | { name: "operator-audit-log"; matchId: string }
   | { name: "public-display-scene"; screenSlug: string }
   | { name: "public-scoreboard"; matchId: string }
+  | { name: "public-match-summary"; matchId: string }
   | { name: "public-scoreboard-display"; matchId: string }
   | { name: "public-tournaments" }
   | { name: "public-tournament-schedule"; tournamentId: string }
@@ -522,6 +524,11 @@ function parseRoute(pathname: string): Route {
   const publicDisplayMatchId = publicScoreboardDisplayMatch?.[1];
   if (publicDisplayMatchId) {
     return { name: "public-scoreboard-display", matchId: decodeURIComponent(publicDisplayMatchId) };
+  }
+  const publicSummaryMatch = pathname.match(/^\/public\/match-summary\/([^/]+)$/);
+  const publicSummaryMatchId = publicSummaryMatch?.[1];
+  if (publicSummaryMatchId) {
+    return { name: "public-match-summary", matchId: decodeURIComponent(publicSummaryMatchId) };
   }
   const publicScoreboardMatch = pathname.match(/^\/public\/scoreboard\/([^/]+)$/);
   const publicMatchId = publicScoreboardMatch?.[1];
@@ -5951,6 +5958,36 @@ function MatchSummaryPage({ matchId, backHref }: { matchId: string; backHref: st
           >
             Open Audit Log
           </a>
+          {summary && (summary.status === "FINAL" || summary.status === "FINISHED") ? (
+            <a
+              className="button-link secondary public-link"
+              href={`/public/match-summary/${encodeURIComponent(matchId)}`}
+              onClick={(event) => {
+                event.preventDefault();
+                navigate(`/public/match-summary/${encodeURIComponent(matchId)}`);
+              }}
+            >
+              Public Summary
+            </a>
+          ) : null}
+          {summary ? (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                const csv = buildMatchSummaryCsv(summary);
+                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `match-summary-${matchId}.csv`;
+                link.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Export Summary CSV
+            </button>
+          ) : null}
         </div>
         {message ? <Notice {...message} /> : null}
       </div>
@@ -5963,6 +6000,7 @@ function MatchSummaryPage({ matchId, backHref }: { matchId: string; backHref: st
           <section className="panel">
             <dl className="state-strip">
               <div><dt>Status</dt><dd>{summary.status}</dd></div>
+              <div><dt>Outcome</dt><dd>{formatSummaryOutcomeLabel(summary.outcome, summary.home.teamName, summary.away.teamName)}</dd></div>
               <div><dt>Period</dt><dd>{summary.periodNumber}</dd></div>
               <div><dt>Type</dt><dd>{summary.periodType}</dd></div>
               <div><dt>Current Seq</dt><dd>{summary.currentSeq}</dd></div>
@@ -5979,6 +6017,38 @@ function MatchSummaryPage({ matchId, backHref }: { matchId: string; backHref: st
               </div>
             </div>
           </section>
+          {summary.periodBreakdown && summary.periodBreakdown.length > 0 ? (
+            <section className="panel" aria-label="Period score and foul breakdown">
+              <h2>Score &amp; Fouls by Period</h2>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Team</th>
+                    {summary.periodBreakdown.map((period) => (
+                      <th key={period.periodNumber}>{period.label}</th>
+                    ))}
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>{summary.home.teamName}</td>
+                    {summary.periodBreakdown.map((period) => (
+                      <td key={period.periodNumber}>{period.homePoints} ({period.homeFouls}F)</td>
+                    ))}
+                    <td><strong>{summary.home.score}</strong></td>
+                  </tr>
+                  <tr>
+                    <td>{summary.away.teamName}</td>
+                    {summary.periodBreakdown.map((period) => (
+                      <td key={period.periodNumber}>{period.awayPoints} ({period.awayFouls}F)</td>
+                    ))}
+                    <td><strong>{summary.away.score}</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+          ) : null}
           <section className="score-actions">
             <SummaryTeamPanel team={summary.home} />
             <SummaryTeamPanel team={summary.away} />
@@ -6384,6 +6454,11 @@ function AuditLogRowView({ row }: { row: AuditLogRow }) {
       </td>
     </tr>
   );
+}
+
+function PublicMatchSummaryRoute({ matchId }: { matchId: string }) {
+  const { api } = useCurrentUser();
+  return <PublicMatchSummaryPage api={api} matchId={matchId} navigate={navigate} />;
 }
 
 function PublicScoreboardPage({ matchId }: { matchId: string }) {
@@ -8175,6 +8250,8 @@ function RoutedApp({ route }: { route: Route }) {
         return <PublicDisplayScenePage screenSlug={route.screenSlug} />;
       case "public-scoreboard":
         return <PublicScoreboardPage matchId={route.matchId} />;
+      case "public-match-summary":
+        return <PublicMatchSummaryRoute matchId={route.matchId} />;
       case "public-scoreboard-display":
         return <PublicScoreboardDisplayPage matchId={route.matchId} />;
       case "public-tournaments":

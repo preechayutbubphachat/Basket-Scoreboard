@@ -28,6 +28,7 @@ import type {
   MatchReplayResponse,
   MatchRosterPlayer,
   PostponeMatchRequest,
+  PublicMatchSummaryResponse,
   UpdateCourtRequest,
   UpdateMatchScheduleRequest,
   MatchRostersResponse,
@@ -645,6 +646,14 @@ export function createApiClient(options: { baseUrl?: string; fetchImpl?: FetchLi
     async getMatchSummary(matchId: string) {
       return request<MatchSummaryResponse>(
         `/matches/${encodeURIComponent(matchId)}/summary`,
+        {},
+        false,
+        { acceptRawSuccess: true }
+      );
+    },
+    async getPublicMatchSummary(matchId: string) {
+      return request<PublicMatchSummaryResponse>(
+        `/public/matches/${encodeURIComponent(matchId)}/summary`,
         {},
         false,
         { acceptRawSuccess: true }

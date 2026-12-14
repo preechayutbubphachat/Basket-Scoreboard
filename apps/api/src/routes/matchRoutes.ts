@@ -76,7 +76,7 @@ import {
   getScoreboardProjectionView,
   listMatchEvents
 } from "../matchEventStore/repositories.js";
-import { getMatchSummary } from "../matchEventStore/summaryService.js";
+import { getMatchSummary, getPublicMatchSummary } from "../matchEventStore/summaryService.js";
 import { getMatchReplay } from "../matchEventStore/replayService.js";
 import { getMatchAuditLog } from "../matchEventStore/auditLogService.js";
 import { getMatchSync } from "../matchEventStore/syncService.js";
@@ -378,6 +378,20 @@ export function registerMatchRoutes(
         matchId: request.params.matchId,
         lastEventSeq: query.lastEventSeq
       });
+    }
+  );
+
+  app.get<{ Params: { matchId: string } }>(
+    "/api/v1/public/matches/:matchId/summary",
+    {
+      config: { publicRoute: true, authRequired: false, csrfRequired: false }
+    },
+    async (request, reply) => {
+      const summary = await getPublicMatchSummary({ pool, matchId: request.params.matchId });
+      if (!summary) {
+        return reply.status(404).send(apiError(reasonCodes.MATCH_NOT_FOUND, "Public match summary is not available"));
+      }
+      return summary;
     }
   );
 

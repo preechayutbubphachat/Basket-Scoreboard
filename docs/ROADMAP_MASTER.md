@@ -101,8 +101,8 @@ Use only these status values:
 | RM-08 | Lineup / Roster Dashboard | `INTEGRATED` |
 | RM-09 | Match Pairing Dashboard | `INTEGRATED` |
 | RM-10 | Court Operations Dashboard | `INTEGRATED` |
-| RM-11 | Match Summary Dashboard | `CURRENT` |
-| RM-12 | Historical Replay Dashboard | `PENDING` |
+| RM-11 | Match Summary Dashboard | `INTEGRATED` |
+| RM-12 | Historical Replay Dashboard | `CURRENT` |
 | RM-13 | Admin Tournament Dashboard | `PENDING` |
 | RM-14 | Rule Profile Dashboard | `PENDING` |
 | RM-15 | Audit Log Dashboard | `PENDING` |
@@ -183,11 +183,13 @@ RM-10 = INTEGRATED
 RM-10-D1 = DISCOVERY COMPLETE (`docs/design/RM10_D1_COURT_OPERATIONS_DISCOVERY.md`)
 RM-10-P1 = IMPLEMENTATION COMPLETE (Court Operations Read Model API & Guarded Court Update API)
 RM-10-P2 = IMPLEMENTATION COMPLETE (Court Operations Dashboard UI `/admin/courts`)
-RM-11 = CURRENT
+RM-11 = INTEGRATED
 RM-11-D1 = DISCOVERY COMPLETE (`docs/design/RM11_D1_MATCH_SUMMARY_DISCOVERY.md`)
-RM-11-P1 = PENDING (READY FOR AUTHORIZATION: Period Breakdown Derivation & Public Sanitized Summary Endpoint)
-RM-12 through RM-18 = PENDING
-Next safe step: RM-11-P1 - Period Breakdown Derivation & Public Sanitized Summary Endpoint (no DB migration or event-model change required)
+RM-11-P1 = IMPLEMENTATION COMPLETE (Period Breakdown Derivation & Public Sanitized Summary Endpoint)
+RM-11-P2 = IMPLEMENTATION COMPLETE (Protected Period Breakdown + CSV Export & Public `/public/match-summary/:matchId`)
+RM-12 = CURRENT
+RM-13 through RM-18 = PENDING
+Next safe step: RM-12-D1 - Historical Replay Dashboard discovery and contract/visual gap audit
 ```
 
 ## 6. Straight-Line Diagram
@@ -503,22 +505,15 @@ There is no parallel top-level path.
 
 ### RM-11 - Match Summary Dashboard
 
-- Current milestone state: `CURRENT`; `RM-11-D1` is `DISCOVERY COMPLETE` (`docs/design/RM11_D1_MATCH_SUMMARY_DISCOVERY.md`, baseline `cfdc11c`).
-- Objective: deliver authoritative operator/admin summary and public-safe final result.
-- Visual target: `Match Summary Dashboard.png`.
-- Intended roles: assigned operator, admin, and public viewers for published allowlisted output.
-- Current implementation state: protected `GET /api/v1/matches/:matchId/summary`, `MatchSummaryPage`, and `FINAL_SUMMARY` display scene exist; period-by-period breakdown (`Q1`–`Q4`/OT), public sanitized `GET /api/v1/public/matches/:matchId/summary` + `/public/match-summary/:matchId`, and protected CSV export remain to be delivered in `RM-11-P1` and `RM-11-P2`.
-- Domain dependencies: authoritative final outcome, replay-consistent projections, correction state.
-- API/socket dependencies: existing summary contracts plus bounded `RM-11-P1` period breakdown & public sanitized summary endpoint (no socket change required).
-- Database dependencies: existing append-only events and rebuildable summary projections (no migration required).
-- Security: public summary strictly excludes player IDs, audit/correction reasons, sequence, actors, devices, and unpublished/non-final matches.
-- Acceptance: final score, period breakdown, fouls/timeouts where authorized, official/publication state, guarded export.
-- Tests: replay/snapshot/correction consistency, public unavailable state, public privacy allowlist, authorization, responsive layout.
-- Production gate: real finalized match read-only verification; no destructive production correction test.
-- Known blockers: none for `RM-11-P1`; ready for explicit start authorization.
-- Source requirements: official result and tournament publication policy (local/FIBA basic).
-- Next safe step: `RM-11-P1 - Period Breakdown Derivation & Public Sanitized Summary Endpoint`.
-- Next milestone: RM-12.
+- Current milestone state: `INTEGRATED`; `RM-11-D1`, `RM-11-P1`, and `RM-11-P2` completed on `2026-12-14`.
+- Delivery evidence:
+  - `RM-11-D1`: `docs/design/RM11_D1_MATCH_SUMMARY_DISCOVERY.md` (`9cc2f3a`)
+  - `RM-11-P1`: Extended `getMatchSummary` (`summaryService.ts`) with deterministic `periodBreakdown` (accounting for compensating score/foul corrections) and `outcome`; added sanitized allowlist-only `GET /api/v1/public/matches/:matchId/summary` for `FINAL`/`FINISHED` matches (strictly excluding player IDs, `currentSeq`, audit/correction reasons, and non-final matches).
+  - `RM-11-P2`: Enhanced `MatchSummaryPage` with Outcome, Period Breakdown table, Public Summary link, and guarded CSV Export (`buildMatchSummaryCsv`); added `PublicMatchSummaryPage` at `/public/match-summary/:matchId` with graceful unavailable state.
+  - Tests: `tests/api/rm11-match-summary.test.ts` (2 tests), `tests/web/rm11-match-summary-ui.test.ts` (2 tests), full `npm test`, `npm run build`, and event-store guard search passed.
+- Production gate: real finalized match read-only verification (separate from `INTEGRATED`).
+- Known blockers: none for `INTEGRATED` closure.
+- Next milestone: RM-12 (`CURRENT`).
 
 ### RM-12 - Historical Replay Dashboard
 

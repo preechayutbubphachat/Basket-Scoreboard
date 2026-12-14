@@ -257,14 +257,28 @@ export type MatchSummaryTeam = {
   players: MatchSummaryPlayer[];
 };
 
+export type MatchSummaryOutcome = "HOME_WIN" | "AWAY_WIN" | "TIE" | "IN_PROGRESS";
+
+export type MatchSummaryPeriodBreakdown = {
+  periodNumber: number;
+  periodType: "REGULATION" | "OVERTIME";
+  label: string;
+  homePoints: number;
+  awayPoints: number;
+  homeFouls: number;
+  awayFouls: number;
+};
+
 export type MatchSummaryResponse = {
   matchId: string;
   status: string;
+  outcome?: MatchSummaryOutcome;
   periodNumber: number;
   periodType: string;
   currentSeq: number;
   home: MatchSummaryTeam;
   away: MatchSummaryTeam;
+  periodBreakdown?: MatchSummaryPeriodBreakdown[];
   events: {
     total: number;
     scoreEvents: number;
@@ -273,6 +287,24 @@ export type MatchSummaryResponse = {
     lifecycleEvents: number;
     correctionEvents: number;
   };
+  generatedAt: string;
+};
+
+export type PublicMatchSummaryResponse = {
+  matchId: string;
+  status: "FINAL" | "FINISHED";
+  outcome: "HOME_WIN" | "AWAY_WIN" | "TIE";
+  periodNumber: number;
+  periodType: string;
+  home: {
+    teamName: string;
+    score: number;
+  };
+  away: {
+    teamName: string;
+    score: number;
+  };
+  periodBreakdown: MatchSummaryPeriodBreakdown[];
   generatedAt: string;
 };
 
