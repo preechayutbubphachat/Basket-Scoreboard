@@ -658,3 +658,349 @@ html.light,
 [data-cc-motion="calm"] [data-lift]:hover {
   transform: none !important;
 }
+
+/* ==========================================================================
+   ArenaScore Visual Parity Upgrades (Hex Glow, Sparklines, Ratio Bar,
+   Scoreboard Match Cards, Compact Standings Filter & Medium-Screen Nav)
+   ========================================================================== */
+
+/* --- Fix Standings Filter Box Blank Vertical Void --- */
+.zenyvo-standings-picker-container,
+.zenyvo-standings-filter-row {
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* --- Keep Top Pill Nav & Floating Left Rail Visible on Medium Screens (>= 768px) --- */
+@media (min-width: 768px) {
+  .af-root .af-sidebar {
+    display: flex;
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+
+  .af-topbar .mender-top-nav {
+    display: inline-flex !important;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .af-topbar .af-menu-btn {
+    display: none;
+  }
+}
+
+/* --- Hexagonal Feature Badge (.cc-hex-badge) with Ambient Glow --- */
+.cc-hex-badge {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  color: var(--cc-emerald);
+}
+
+.cc-hex-badge::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentColor 0%, transparent 72%);
+  opacity: 0.32;
+  filter: blur(8px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.cc-hex-badge__frame {
+  position: absolute;
+  inset: 0;
+  width: 46px;
+  height: 46px;
+  z-index: 1;
+}
+
+.cc-hex-badge__icon {
+  position: relative;
+  z-index: 2;
+  display: inline-grid;
+  place-items: center;
+}
+
+.cc-hex-badge.is-blue {
+  color: #38bdf8;
+}
+
+.cc-hex-badge.is-purple {
+  color: #a855f7;
+}
+
+.cc-hex-badge.is-emerald {
+  color: var(--cc-emerald);
+}
+
+/* --- KPI Body + Mini Sparkline (.cc-kpi-body / .cc-sparkline) --- */
+.cc-kpi-body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.cc-sparkline {
+  width: 88px;
+  height: 28px;
+  flex-shrink: 0;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+.cc-sparkline.is-emerald {
+  color: #10b981;
+}
+
+.cc-sparkline.is-cyan {
+  color: #06b6d4;
+}
+
+.cc-sparkline.is-sky {
+  color: #38bdf8;
+}
+
+.cc-sparkline.is-amber {
+  color: #f59e0b;
+}
+
+html[data-theme="light"] .cc-sparkline,
+html.light .cc-sparkline {
+  filter: none;
+}
+
+/* --- Match Status Ratio Bar Card (.cc-ratio-bar-card) --- */
+.cc-ratio-bar-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--cc-glass);
+  color: var(--cc-ink);
+  box-shadow: inset 0 1px 0 var(--cc-glass-hi), inset 0 0 0 1px var(--cc-rim), var(--cc-shadow);
+}
+
+.cc-ratio-bar-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.cc-ratio-bar-card__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cc-ink-2);
+}
+
+.cc-ratio-bar-card__legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-ratio-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cc-ratio-dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cc-ratio-dot.is-live {
+  color: #10b981;
+}
+
+.cc-ratio-dot.is-finished {
+  color: #38bdf8;
+}
+
+.cc-ratio-dot.is-upcoming {
+  color: #f59e0b;
+}
+
+.cc-ratio-track {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.cc-ratio-seg {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.55s var(--cc-ease);
+}
+
+.cc-ratio-seg.is-live {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+.cc-ratio-seg.is-finished {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+}
+
+.cc-ratio-seg.is-upcoming {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+/* --- Scoreboard-Style Match Card (.cc-match-card) --- */
+.cc-match-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--cc-glass);
+  color: var(--cc-ink);
+  box-shadow: inset 0 1px 0 var(--cc-glass-hi), inset 0 0 0 1px var(--cc-rim), var(--cc-shadow);
+  transition: transform 0.4s var(--cc-ease), box-shadow 0.4s var(--cc-ease);
+}
+
+.cc-match-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cc-muted);
+}
+
+.cc-match-card__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.cc-match-card__team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cc-match-card__team.is-away {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.cc-match-card__avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--cc-glass-2);
+  color: var(--cc-ink);
+  box-shadow: inset 0 0 0 1px var(--cc-rim);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+.cc-match-card__name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cc-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cc-match-card__score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--cc-glass-2);
+  box-shadow: inset 0 0 0 1px var(--cc-rim);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--cc-ink);
+  white-space: nowrap;
+}
+
+.cc-match-card__score.is-vs {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--cc-muted);
+  text-transform: uppercase;
+}
+
+.cc-match-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cc-rim);
+}
+
+@media (max-width: 540px) {
+  .cc-match-card__body {
+    gap: 8px;
+  }
+
+  .cc-match-card__avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 11px;
+  }
+
+  .cc-match-card__score {
+    font-size: 17px;
+    padding: 5px 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-ratio-seg,
+  .cc-match-card {
+    transition-duration: 0.001ms !important;
+  }
+}
+
+[data-cc-motion="calm"] .cc-ratio-seg,
+[data-cc-motion="calm"] .cc-match-card {
+  transition-duration: 0.001ms !important;
+}

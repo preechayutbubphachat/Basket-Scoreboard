@@ -1,5 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { getDefaultApiBaseUrl } from "../lib/apiClient";
+import {
+  ArenaIconCalendar,
+  ArenaIconCheck,
+  ArenaIconClock,
+  ArenaIconLive
+} from "./ArenaIcons";
 import { useArenaUi } from "./ArenaScoreShell";
 
 export type PublicScheduleMatchItem = {
@@ -83,6 +89,15 @@ export function formatPublicPeriodBadge(match: PublicScheduleMatchItem): string 
   if (typeof match.periodNumber !== "number" || match.periodNumber < 1) return null;
   const isOt = match.periodType?.toUpperCase() === "OVERTIME" || match.periodNumber > 4;
   return isOt ? `OT${Math.max(1, match.periodNumber - 4)}` : `Q${match.periodNumber}`;
+}
+
+function teamInitials(name?: string | null, fallback = "TM"): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const first = parts[0];
+  const second = parts[1];
+  if (!first) return fallback;
+  if (!second) return first.slice(0, 2).toUpperCase();
+  return `${first.charAt(0)}${second.charAt(0)}`.toUpperCase();
 }
 
 export function ArenaTournamentSchedulePage({
@@ -252,7 +267,7 @@ export function ArenaTournamentSchedulePage({
             <article data-kpi-card="true" className="finora-kpi-card motion-glass-interactive">
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("แมตช์ทั้งหมด", "Total Fixtures")}</span>
-                <span className="finora-kpi-icon" aria-hidden="true">📅</span>
+                <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconCalendar size={16} /></span>
               </div>
               <p data-kpi-value="true" className="finora-kpi-value">{counts.total}</p>
               <p className="finora-kpi-sub">{t("รายการในโปรแกรมนี้", "Fixtures in schedule")}</p>
@@ -261,7 +276,7 @@ export function ArenaTournamentSchedulePage({
             <article data-kpi-card="true" className="finora-kpi-card motion-glass-interactive">
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("กำลังแข่งสด", "Live Now")}</span>
-                <span className="finora-kpi-icon" aria-hidden="true">⚡</span>
+                <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconLive size={16} /></span>
               </div>
               <p data-kpi-value="true" className="finora-kpi-value tone-cyan">{counts.live}</p>
               <p className="finora-kpi-sub">{t("กำลังถ่ายทอดคะแนนสด", "Currently in play")}</p>
@@ -270,7 +285,7 @@ export function ArenaTournamentSchedulePage({
             <article data-kpi-card="true" className="finora-kpi-card motion-glass-interactive">
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("รอแข่งขัน", "Scheduled")}</span>
-                <span className="finora-kpi-icon" aria-hidden="true">⏳</span>
+                <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconClock size={16} /></span>
               </div>
               <p data-kpi-value="true" className="finora-kpi-value tone-emerald">{counts.scheduled}</p>
               <p className="finora-kpi-sub">{t("แมตช์ที่รอลงสนาม", "Upcoming tip-offs")}</p>
@@ -279,7 +294,7 @@ export function ArenaTournamentSchedulePage({
             <article data-kpi-card="true" className="finora-kpi-card motion-glass-interactive">
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("แข่งจบแล้ว", "Completed")}</span>
-                <span className="finora-kpi-icon" aria-hidden="true">🏁</span>
+                <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconCheck size={16} /></span>
               </div>
               <p data-kpi-value="true" className="finora-kpi-value tone-sky">{counts.finished}</p>
               <p className="finora-kpi-sub">{t("บันทึกผลอย่างเป็นทางการ", "Official finals")}</p>
@@ -369,9 +384,15 @@ export function ArenaTournamentSchedulePage({
               const timeText = formatPublicScheduleTime(m.scheduledAt, lang);
               const roundText = m.roundLabel?.trim() || m.matchCode?.trim() || null;
 
+              const homeName = m.homeTeamName || "Home";
+              const awayName = m.awayTeamName || "Away";
+              const summaryLine = showScore
+                ? `${homeName} ${m.homeScore ?? 0} — ${m.awayScore ?? 0} ${awayName}`
+                : `${homeName} vs ${awayName}`;
+
               return (
-                <article key={m.matchId} className="finora-kpi-card motion-glass-interactive">
-                  <div className="finora-kpi-card-top">
+                <article key={m.matchId} className="cc-match-card">
+                  <div className="cc-match-card__meta">
                     <span className="finora-kpi-sub">
                       {venueText}
                       {roundText ? ` • ${roundText}` : ""}
@@ -380,19 +401,28 @@ export function ArenaTournamentSchedulePage({
                       {periodBadge ? `${m.status} • ${periodBadge}` : m.status}
                     </span>
                   </div>
-                  <strong style={{ fontSize: "1.02rem", margin: "6px 0", display: "block" }}>
-                    {showScore ? (
-                      <>
-                        {m.homeTeamName || "Home"} {m.homeScore ?? 0} — {m.awayScore ?? 0} {m.awayTeamName || "Away"}
-                      </>
-                    ) : (
-                      <>
-                        {m.homeTeamName || "Home"} vs {m.awayTeamName || "Away"}
-                      </>
-                    )}
-                  </strong>
-                  <p className="finora-kpi-sub">{timeText}</p>
-                  <div className="button-row" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                  <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>
+                    {summaryLine}
+                  </span>
+                  <div className="cc-match-card__body">
+                    <div className="cc-match-card__team">
+                      <span className="cc-match-card__avatar" aria-hidden="true">
+                        {teamInitials(homeName, "HM")}
+                      </span>
+                      <span className="cc-match-card__name">{homeName}</span>
+                    </div>
+                    <div className={`cc-match-card__score${showScore ? "" : " is-vs"}`}>
+                      {showScore ? `${m.homeScore ?? 0} — ${m.awayScore ?? 0}` : "VS"}
+                    </div>
+                    <div className="cc-match-card__team is-away">
+                      <span className="cc-match-card__name">{awayName}</span>
+                      <span className="cc-match-card__avatar" aria-hidden="true">
+                        {teamInitials(awayName, "AW")}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="finora-kpi-sub" style={{ margin: 0 }}>{timeText}</p>
+                  <div className="cc-match-card__foot">
                     <a className="finora-header-cta is-secondary tactile-btn" href={`/public/scoreboard/${encodeURIComponent(m.matchId)}`}>
                       {t("จอคะแนน", "Scoreboard")}
                     </a>

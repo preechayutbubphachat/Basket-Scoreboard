@@ -30,7 +30,11 @@ export type AssignmentCandidateOption = {
 };
 
 export function canManageAssignments(user: AuthenticatedUser | null) {
-  return user?.role === "ADMIN" || Boolean(user?.roles?.includes("ADMIN"));
+  return (
+    user?.role === "ADMIN" ||
+    user?.role === "SUPER_ADMIN" ||
+    Boolean(user?.roles?.includes("ADMIN") || user?.roles?.includes("SUPER_ADMIN"))
+  );
 }
 
 export function getProtectedRouteDecision(

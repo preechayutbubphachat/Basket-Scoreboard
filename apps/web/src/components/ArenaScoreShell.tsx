@@ -2,6 +2,16 @@ import React, { createContext, useCallback, useContext, useEffect, useId, useMem
 import { useCurrentUser } from "../auth/AuthProvider";
 import { toggleCcThemeWithWipe } from "../lib/codeandchillMotion";
 import { AdminCommandPalette } from "./AdminCommandPalette";
+import {
+  ArenaIconBasketball,
+  ArenaIconChart,
+  ArenaIconHome,
+  ArenaIconLogin,
+  ArenaIconLogout,
+  ArenaIconMoon,
+  ArenaIconSun,
+  ArenaIconTrophy
+} from "./ArenaIcons";
 import "../styles/arenascore-original.css";
 import "../styles/arenascore-codeandchill.css";
 
@@ -62,6 +72,11 @@ type NavIconName =
   | "finance";
 
 function ArenaNavIcon({ name, size = 20 }: { name: NavIconName; size?: number }) {
+  if (name === "home") return <ArenaIconHome className="af-icon" size={size} />;
+  if (name === "trophy") return <ArenaIconTrophy className="af-icon" size={size} />;
+  if (name === "standings") return <ArenaIconChart className="af-icon" size={size} />;
+  if (name === "login") return <ArenaIconLogin className="af-icon" size={size} />;
+  if (name === "logout") return <ArenaIconLogout className="af-icon" size={size} />;
   return (
     <svg
       className="af-icon"
@@ -72,33 +87,11 @@ function ArenaNavIcon({ name, size = 20 }: { name: NavIconName; size?: number })
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {name === "home" ? (
-        <>
-          <path d="M3 11.5 12 4l9 7.5" />
-          <path d="M5.5 10v9.5h13V10" />
-          <path d="M10 19.5v-5h4v5" />
-        </>
-      ) : name === "trophy" ? (
-        <>
-          <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
-          <path d="M16 5.5h3.5a1 1 0 0 1 1 1c0 2.2-1.6 3.8-4 4" />
-          <path d="M8 5.5H4.5a1 1 0 0 0-1 1c0 2.2 1.6 3.8 4 4" />
-          <path d="M12 13v4" />
-          <path d="M8.5 20h7" />
-          <path d="M9.5 17h5l.5 3h-6l.5-3Z" />
-        </>
-      ) : name === "standings" ? (
-        <>
-          <path d="M4 20h16" />
-          <path d="M6 20v-7h3.5v7" />
-          <path d="M10.25 20V8h3.5v12" />
-          <path d="M14.5 20v-9H18v9" />
-        </>
-      ) : name === "shield" ? (
+      {name === "shield" ? (
         <>
           <path d="M12 3 5 6v5.5c0 4.3 2.8 7.6 7 9.5 4.2-1.9 7-5.2 7-9.5V6l-7-3Z" />
           <path d="m9 12 2.2 2.2L15.5 10" />
@@ -435,7 +428,7 @@ export function ArenaScoreShell({
           <div className="af-sidebar-top">
             <a className="af-brand" href="/">
               <span className="af-brand-mark" aria-hidden="true">
-                🏀
+                <ArenaIconBasketball size={18} />
               </span>
               <span className="af-brand-name">
                 Basketball <b>Scoreboard</b>
@@ -498,19 +491,7 @@ export function ArenaScoreShell({
                 title={t("โหมดกลางคืน", "Night mode")}
                 onClick={(event) => setTheme("dark", { clientX: event.clientX, clientY: event.clientY })}
               >
-                <svg
-                  width="17"
-                  height="17"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                </svg>
+                <ArenaIconMoon size={17} />
               </button>
               <button
                 type="button"
@@ -520,27 +501,7 @@ export function ArenaScoreShell({
                 title={t("โหมดกลางวัน", "Daylight mode")}
                 onClick={(event) => setTheme("light", { clientX: event.clientX, clientY: event.clientY })}
               >
-                <svg
-                  width="17"
-                  height="17"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2" />
-                  <path d="M12 20v2" />
-                  <path d="m4.93 4.93 1.41 1.41" />
-                  <path d="m17.66 17.66 1.41 1.41" />
-                  <path d="M2 12h2" />
-                  <path d="M20 12h2" />
-                  <path d="m6.34 17.66-1.41 1.41" />
-                  <path d="m19.07 4.93-1.41 1.41" />
-                </svg>
+                <ArenaIconSun size={17} />
               </button>
             </div>
 
@@ -592,22 +553,7 @@ export function ArenaScoreShell({
 
               <a className="mender-brand" href="/">
                 <span className="mender-brand__mark" aria-hidden="true">
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 3v18" />
-                    <path d="M3 12h18" />
-                    <path d="M5.6 5.6c3.5 3.6 3.5 9.2 0 12.8" />
-                    <path d="M18.4 5.6c-3.5 3.6-3.5 9.2 0 12.8" />
-                  </svg>
+                  <ArenaIconBasketball size={20} />
                 </span>
                 <span className="mender-brand__name">ArenaScore</span>
               </a>

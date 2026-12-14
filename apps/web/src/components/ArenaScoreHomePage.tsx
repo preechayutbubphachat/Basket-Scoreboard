@@ -1,6 +1,18 @@
 import React, { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useCurrentUser } from "../auth/AuthProvider";
 import { getDefaultApiBaseUrl } from "../lib/apiClient";
+import {
+  ArenaHexBadge,
+  ArenaIconBolt,
+  ArenaIconBuilding,
+  ArenaIconCalendar,
+  ArenaIconChart,
+  ArenaIconCheck,
+  ArenaIconLive,
+  ArenaIconSpark,
+  ArenaIconTrophy,
+  ArenaSparkline
+} from "./ArenaIcons";
 import { useArenaUi } from "./ArenaScoreShell";
 
 export type ArenaHomeTab =
@@ -74,8 +86,25 @@ function isLive(status: string) {
   return s === "LIVE" || s === "IN_PROGRESS" || s === "PAUSED";
 }
 
+function getOptionalCurrentUser() {
+  try {
+    return useCurrentUser();
+  } catch {
+    return { currentUser: null };
+  }
+}
+
+function teamInitials(name?: string | null, fallback = "TM"): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const first = parts[0];
+  const second = parts[1];
+  if (!first) return fallback;
+  if (!second) return first.slice(0, 2).toUpperCase();
+  return `${first.charAt(0)}${second.charAt(0)}`.toUpperCase();
+}
+
 export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: ArenaHomeTab }) {
-  const { currentUser } = useCurrentUser();
+  const { currentUser } = getOptionalCurrentUser();
   const { lang, theme, toggleTheme } = useArenaUi();
   const [activeTab, setActiveTab] = useState<ArenaHomeTab>(initialTab);
   const [bannerOpen, setBannerOpen] = useState(true);
@@ -166,11 +195,20 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
   const kpis = useMemo(() => {
     const liveCount = matches.filter((m) => isLive(m.status)).length;
     const finishedCount = matches.filter((m) => isFinished(m.status)).length;
+    const upcomingCount = Math.max(0, matches.length - liveCount - finishedCount);
+    const total = matches.length;
+    const livePct = total > 0 ? Math.round((liveCount / total) * 100) : 0;
+    const finishedPct = total > 0 ? Math.round((finishedCount / total) * 100) : 0;
+    const upcomingPct = total > 0 ? Math.max(0, 100 - livePct - finishedPct) : 0;
     return {
       tournaments: tournaments.length,
       live: liveCount,
-      totalMatches: matches.length,
-      finished: finishedCount
+      totalMatches: total,
+      finished: finishedCount,
+      upcoming: upcomingCount,
+      livePct,
+      finishedPct,
+      upcomingPct
     };
   }, [matches, tournaments.length]);
 
@@ -307,7 +345,7 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
             aria-label={t("แจ้งเตือนสถานะสนาม", "Arena status notification")}
           >
             <div className="zenyvo-nt-alert-icon" aria-hidden="true">
-              🚀
+              <ArenaIconSpark size={18} />
             </div>
             <p className="zenyvo-nt-alert-text">
               {t(
@@ -342,9 +380,9 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
             href="/public/tournaments"
             className="zenyvo-nt-feature-card glow-blue motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            <div className="zenyvo-nt-hex-badge hex-blue" aria-hidden="true">
-              <div className="zenyvo-nt-hex-inner">🏛️</div>
-            </div>
+            <ArenaHexBadge tone="blue">
+              <ArenaIconBuilding size={20} />
+            </ArenaHexBadge>
             <h3 className="zenyvo-nt-feature-title">{t("แมตช์เด่นประจำวัน", "Daily Featured Matches")}</h3>
             <span className="zenyvo-nt-feature-sub">
               {t(
@@ -358,9 +396,9 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
             href="/public/tournaments"
             className="zenyvo-nt-feature-card glow-purple motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            <div className="zenyvo-nt-hex-badge hex-purple" aria-hidden="true">
-              <div className="zenyvo-nt-hex-inner">⚡</div>
-            </div>
+            <ArenaHexBadge tone="purple">
+              <ArenaIconBolt size={20} />
+            </ArenaHexBadge>
             <h3 className="zenyvo-nt-feature-title">{t("โปรแกรมการแข่งขัน", "Upcoming Matches")}</h3>
             <span className="zenyvo-nt-feature-sub">
               {t(
@@ -374,9 +412,9 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
             href="/public/standings"
             className="zenyvo-nt-feature-card glow-emerald motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            <div className="zenyvo-nt-hex-badge hex-emerald" aria-hidden="true">
-              <div className="zenyvo-nt-hex-inner">📈</div>
-            </div>
+            <ArenaHexBadge tone="emerald">
+              <ArenaIconChart size={20} />
+            </ArenaHexBadge>
             <h3 className="zenyvo-nt-feature-title">{t("สถิติ & ตารางคะแนน", "Stats & Standings")}</h3>
             <span className="zenyvo-nt-feature-sub">
               {t("อัปเดตผลต่างแต้มและอันดับเรียลไทม์ 100%", "100% real-time point differential & rankings")}
@@ -464,21 +502,14 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("ทัวร์นาเมนต์", "Tournaments")}</span>
                 <span className="finora-kpi-icon" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                    <path d="M4 22h16" />
-                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-                  </svg>
+                  <ArenaIconTrophy size={16} />
                 </span>
               </div>
-              <div className="finora-kpi-value-row">
+              <div className="finora-kpi-value-row cc-kpi-body">
                 <p data-kpi-value="true" className="finora-kpi-value tone-emerald">
                   {kpis.tournaments}
                 </p>
-                <svg className="finora-kpi-sparkline" viewBox="0 0 88 26" aria-hidden="true">
-                  <path className="motion-sparkline tone-emerald" pathLength={100} d="M2 20 L16 17 L30 18 L44 12 L58 13 L72 7 L86 4" />
-                </svg>
+                <ArenaSparkline tone="emerald" />
               </div>
               <p className="finora-kpi-sub">{t("รายการที่เปิดให้บริการ", "Active championships")}</p>
               <div className="motion-meter-track" aria-hidden="true">
@@ -490,20 +521,14 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("กำลังแข่งสด", "Live Now")}</span>
                 <span className="finora-kpi-icon" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="2.2" />
-                    <path d="M7.8 7.8a6 6 0 0 0 0 8.4" />
-                    <path d="M16.2 7.8a6 6 0 0 1 0 8.4" />
-                  </svg>
+                  <ArenaIconLive size={16} />
                 </span>
               </div>
-              <div className="finora-kpi-value-row">
+              <div className="finora-kpi-value-row cc-kpi-body">
                 <p data-kpi-value="true" className="finora-kpi-value tone-cyan">
                   {kpis.live}
                 </p>
-                <svg className="finora-kpi-sparkline" viewBox="0 0 88 26" aria-hidden="true">
-                  <path className="motion-sparkline tone-cyan" pathLength={100} d="M2 19 L16 16 L30 17 L44 11 L58 13 L72 8 L86 9" />
-                </svg>
+                <ArenaSparkline tone="cyan" />
               </div>
               <p className="finora-kpi-sub">{t("คู่แข่งบนสนามขณะนี้", "Courts in play")}</p>
               <div className="motion-meter-track" aria-hidden="true">
@@ -515,19 +540,14 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("แมตช์ทั้งหมด", "Total Matches")}</span>
                 <span className="finora-kpi-icon" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
-                    <path d="M3.5 10h17" />
-                  </svg>
+                  <ArenaIconCalendar size={16} />
                 </span>
               </div>
-              <div className="finora-kpi-value-row">
+              <div className="finora-kpi-value-row cc-kpi-body">
                 <p data-kpi-value="true" className="finora-kpi-value">
                   {kpis.totalMatches}
                 </p>
-                <svg className="finora-kpi-sparkline" viewBox="0 0 88 26" aria-hidden="true">
-                  <path className="motion-sparkline tone-emerald" pathLength={100} d="M2 21 L16 19 L30 15 L44 14 L58 10 L72 8 L86 5" />
-                </svg>
+                <ArenaSparkline tone="amber" />
               </div>
               <p className="finora-kpi-sub">{t("ตารางแข่งขันในระบบ", "Scheduled fixtures")}</p>
               <div className="motion-meter-track" aria-hidden="true">
@@ -539,24 +559,43 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("แข่งจบแล้ว", "Finished")}</span>
                 <span className="finora-kpi-icon" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="m9 12 2 2 4-4" />
-                  </svg>
+                  <ArenaIconCheck size={16} />
                 </span>
               </div>
-              <div className="finora-kpi-value-row">
+              <div className="finora-kpi-value-row cc-kpi-body">
                 <p data-kpi-value="true" className="finora-kpi-value">
                   {kpis.finished}
                 </p>
-                <svg className="finora-kpi-sparkline" viewBox="0 0 88 26" aria-hidden="true">
-                  <path className="motion-sparkline tone-sky" pathLength={100} d="M2 22 L16 20 L30 16 L44 14 L58 11 L72 7 L86 4" />
-                </svg>
+                <ArenaSparkline tone="sky" />
               </div>
               <p className="finora-kpi-sub">{t("บันทึกผลอย่างเป็นทางการ", "Official final results")}</p>
               <div className="motion-meter-track" aria-hidden="true">
                 <div className="motion-meter-bar tone-sky" style={{ "--meter-scale": finishedRatio } as React.CSSProperties} />
               </div>
+            </div>
+          </div>
+
+          <div className="cc-ratio-bar-card" style={{ marginTop: 14 }}>
+            <div className="cc-ratio-bar-card__head">
+              <h3 className="cc-ratio-bar-card__title">
+                {t("สัดส่วนสถานะการแข่งขันในระบบ", "Match Status Distribution")}
+              </h3>
+              <div className="cc-ratio-bar-card__legend">
+                <span className="cc-ratio-dot is-live">
+                  {t("กำลังแข่ง", "Live")} {kpis.live} ({kpis.livePct}%)
+                </span>
+                <span className="cc-ratio-dot is-finished">
+                  {t("แข่งจบแล้ว", "Finished")} {kpis.finished} ({kpis.finishedPct}%)
+                </span>
+                <span className="cc-ratio-dot is-upcoming">
+                  {t("รอแข่งขัน", "Upcoming")} {kpis.upcoming} ({kpis.upcomingPct}%)
+                </span>
+              </div>
+            </div>
+            <div className="cc-ratio-track" role="img" aria-label={t("แถบสัดส่วนสถานะการแข่งขัน", "Match status ratio bar")}>
+              <span className="cc-ratio-seg is-live" style={{ width: `${kpis.livePct}%` }} />
+              <span className="cc-ratio-seg is-finished" style={{ width: `${kpis.finishedPct}%` }} />
+              <span className="cc-ratio-seg is-upcoming" style={{ width: `${kpis.upcomingPct}%` }} />
             </div>
           </div>
         </section>
@@ -668,31 +707,49 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
               <p className="finora-kpi-sub">{t("ยังไม่มีแมตช์ในหมวดนี้", "No matches in this filter yet.")}</p>
             ) : (
               <div className="finora-kpi-grid">
-                {filteredMatches.slice(0, 12).map((m) => (
-                  <article key={m.matchId} className="finora-kpi-card">
-                    <div className="finora-kpi-card-top">
-                      <span className="finora-kpi-sub">{m.tournamentName || "Tournament"}</span>
-                      <span className="finora-live-badge">{m.status}</span>
-                    </div>
-                    <strong style={{ fontSize: "1rem", margin: "6px 0" }}>
-                      {m.homeTeamName || "Home"} {m.homeScore ?? 0} — {m.awayScore ?? 0}{" "}
-                      {m.awayTeamName || "Away"}
-                    </strong>
-                    <div className="button-row" style={{ marginTop: 8 }}>
-                      <a className="finora-header-cta is-secondary tactile-btn" href={`/public/scoreboard/${m.matchId}`}>
-                        {t("จอคะแนน", "Scoreboard")}
-                      </a>
-                      <a className="finora-header-cta is-secondary tactile-btn" href={`/public/display/${m.matchId}`}>
-                        16:9
-                      </a>
-                      {isFinished(m.status) ? (
-                        <a className="finora-header-cta is-primary tactile-btn" href={`/public/match-summary/${m.matchId}`}>
-                          {t("สรุปผล", "Summary")}
+                {filteredMatches.slice(0, 12).map((m) => {
+                  const homeName = m.homeTeamName || "Home";
+                  const awayName = m.awayTeamName || "Away";
+                  const showScore = isLive(m.status) || isFinished(m.status);
+                  return (
+                    <article key={m.matchId} className="cc-match-card">
+                      <div className="cc-match-card__meta">
+                        <span className="finora-kpi-sub">{m.tournamentName || "Tournament"}</span>
+                        <span className="finora-live-badge">{m.status}</span>
+                      </div>
+                      <div className="cc-match-card__body">
+                        <div className="cc-match-card__team">
+                          <span className="cc-match-card__avatar" aria-hidden="true">
+                            {teamInitials(homeName, "HM")}
+                          </span>
+                          <span className="cc-match-card__name">{homeName}</span>
+                        </div>
+                        <div className={`cc-match-card__score${showScore ? "" : " is-vs"}`}>
+                          {showScore ? `${m.homeScore ?? 0} — ${m.awayScore ?? 0}` : "VS"}
+                        </div>
+                        <div className="cc-match-card__team is-away">
+                          <span className="cc-match-card__name">{awayName}</span>
+                          <span className="cc-match-card__avatar" aria-hidden="true">
+                            {teamInitials(awayName, "AW")}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="cc-match-card__foot">
+                        <a className="finora-header-cta is-secondary tactile-btn" href={`/public/scoreboard/${m.matchId}`}>
+                          {t("จอคะแนน", "Scoreboard")}
                         </a>
-                      ) : null}
-                    </div>
-                  </article>
-                ))}
+                        <a className="finora-header-cta is-secondary tactile-btn" href={`/public/display/${m.matchId}`}>
+                          16:9
+                        </a>
+                        {isFinished(m.status) ? (
+                          <a className="finora-header-cta is-primary tactile-btn" href={`/public/match-summary/${m.matchId}`}>
+                            {t("สรุปผล", "Summary")}
+                          </a>
+                        ) : null}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
           </section>

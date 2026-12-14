@@ -8,8 +8,16 @@ import {
   AdminCommandPalette,
   filterAdminCommandRoutes
 } from "../../apps/web/src/components/AdminCommandPalette";
+import {
+  ArenaHexBadge,
+  ArenaIconBasketball,
+  ArenaIconTrophy,
+  ArenaSparkline
+} from "../../apps/web/src/components/ArenaIcons";
+import { ArenaScoreHomePage } from "../../apps/web/src/components/ArenaScoreHomePage";
 import { ArenaScoreShell } from "../../apps/web/src/components/ArenaScoreShell";
 import { ArenaTournamentStandingsPage } from "../../apps/web/src/components/ArenaTournamentStandingsPage";
+import { ProtectedRoute } from "../../apps/web/src/components/ProtectedRoute";
 import {
   getStoredCcMotion,
   getStoredCcTheme,
@@ -164,5 +172,75 @@ describe("Unified ArenaScoreShell + CodeAndChill UI Enhancements", () => {
     expect(html).toContain("50.0%");
     expect(html).toContain("Emerald Hoops");
     expect(html).toContain("Cyan Flyers");
+  });
+
+  test("ProtectedRoute with requireAdmin allows SUPER_ADMIN and ADMIN, and denies VIEWER", () => {
+    const superAdminHtml = renderToStaticMarkup(
+      React.createElement(
+        ProtectedRoute,
+        {
+          requireAdmin: true,
+          userOverride: {
+            userId: "sa-1",
+            email: "super@arenascore.local",
+            displayName: "Super Admin",
+            role: "SUPER_ADMIN",
+            roles: ["SUPER_ADMIN"]
+          }
+        },
+        React.createElement("div", null, "Secret Admin Console")
+      )
+    );
+    expect(superAdminHtml).toContain("Secret Admin Console");
+    expect(superAdminHtml).not.toContain("Unauthorized");
+
+    const viewerHtml = renderToStaticMarkup(
+      React.createElement(
+        ProtectedRoute,
+        {
+          requireAdmin: true,
+          userOverride: {
+            userId: "v-1",
+            email: "viewer@arenascore.local",
+            displayName: "Viewer",
+            role: "VIEWER",
+            roles: ["VIEWER"]
+          }
+        },
+        React.createElement("div", null, "Secret Admin Console")
+      )
+    );
+    expect(viewerHtml).toContain("Unauthorized");
+    expect(viewerHtml).not.toContain("Secret Admin Console");
+  });
+
+  test("ArenaIcons (Line SVGs, ArenaHexBadge, ArenaSparkline) render cleanly via SSR", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(
+        "div",
+        null,
+        React.createElement(ArenaIconBasketball, { size: 20 }),
+        React.createElement(
+          ArenaHexBadge,
+          { tone: "emerald" },
+          React.createElement(ArenaIconTrophy, { size: 18 })
+        ),
+        React.createElement(ArenaSparkline, { tone: "cyan" })
+      )
+    );
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("cc-hex-badge is-emerald");
+    expect(html).toContain("cc-sparkline is-cyan");
+    expect(html).toContain('viewBox="0 0 88 28"');
+  });
+
+  test("ArenaScoreHomePage renders .cc-ratio-bar-card, .cc-hex-badge, and .cc-sparkline cleanly via SSR", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ArenaScoreHomePage, { initialTab: "today" })
+    );
+    expect(html).toContain("cc-hex-badge");
+    expect(html).toContain("cc-sparkline");
+    expect(html).toContain("cc-ratio-bar-card");
+    expect(html).toContain("สัดส่วนสถานะการแข่งขันในระบบ");
   });
 });

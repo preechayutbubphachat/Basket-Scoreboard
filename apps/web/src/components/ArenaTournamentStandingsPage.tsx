@@ -1,5 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getDefaultApiBaseUrl } from "../lib/apiClient";
+import {
+  ArenaIconBasketball,
+  ArenaIconCheck,
+  ArenaIconClock,
+  ArenaIconGlobe,
+  ArenaIconLive,
+  ArenaIconTrophy
+} from "./ArenaIcons";
 import { useArenaUi } from "./ArenaScoreShell";
 
 export type StandingsTournamentOption = {
@@ -153,10 +161,10 @@ export function ArenaTournamentStandingsPage({
   }, [tournaments, statusFilter, search]);
 
   const filterTabs = [
-    { key: "all" as const, icon: "🌐", label: t("ทั้งหมด", "All"), count: counts.all },
-    { key: "live" as const, icon: "🔴", label: t("กำลังแข่ง", "Live"), count: counts.live },
-    { key: "finished" as const, icon: "🏁", label: t("จบแล้ว", "Finished"), count: counts.finished },
-    { key: "upcoming" as const, icon: "⏳", label: t("รอแข่ง", "Upcoming"), count: counts.upcoming }
+    { key: "all" as const, icon: <ArenaIconGlobe size={14} />, label: t("ทั้งหมด", "All"), count: counts.all },
+    { key: "live" as const, icon: <ArenaIconLive size={14} />, label: t("กำลังแข่ง", "Live"), count: counts.live },
+    { key: "finished" as const, icon: <ArenaIconCheck size={14} />, label: t("จบแล้ว", "Finished"), count: counts.finished },
+    { key: "upcoming" as const, icon: <ArenaIconClock size={14} />, label: t("รอแข่ง", "Upcoming"), count: counts.upcoming }
   ];
   const activeFilterIdx = Math.max(0, filterTabs.findIndex((x) => x.key === statusFilter));
 
@@ -281,7 +289,7 @@ export function ArenaTournamentStandingsPage({
                       onClick={() => setSelectedId(item.tournamentId)}
                     >
                       <div className="zenyvo-mini-card-header">
-                        <span className="mender-mini-card-emblem">🏆</span>
+                        <span className="mender-mini-card-emblem"><ArenaIconTrophy size={15} /></span>
                         <strong>{item.name}</strong>
                       </div>
                       <span className="finora-kpi-sub">
@@ -309,21 +317,21 @@ export function ArenaTournamentStandingsPage({
               <article className="finora-kpi-card">
                 <div className="finora-kpi-card-top">
                   <span className="finora-kpi-label">{t("จำนวนทีม", "Teams")}</span>
-                  <span className="finora-kpi-icon" aria-hidden="true">🏀</span>
+                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconBasketball size={16} /></span>
                 </div>
                 <p className="finora-kpi-value">{standings.summary.teamCount}</p>
               </article>
               <article className="finora-kpi-card">
                 <div className="finora-kpi-card-top">
                   <span className="finora-kpi-label">{t("แมตช์ที่นับผลแล้ว", "Finalized Counted")}</span>
-                  <span className="finora-kpi-icon" aria-hidden="true">🏁</span>
+                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconCheck size={16} /></span>
                 </div>
                 <p className="finora-kpi-value tone-emerald">{standings.summary.finishedMatchCount}</p>
               </article>
               <article className="finora-kpi-card">
                 <div className="finora-kpi-card-top">
                   <span className="finora-kpi-label">{t("รอแข่ง / กำลังแข่ง (ยังไม่นับ)", "Excluded (Live/Scheduled)")}</span>
-                  <span className="finora-kpi-icon" aria-hidden="true">⏳</span>
+                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconClock size={16} /></span>
                 </div>
                 <p className="finora-kpi-value tone-cyan">{standings.summary.excludedMatchCount}</p>
               </article>
