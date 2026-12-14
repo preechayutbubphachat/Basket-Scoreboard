@@ -1004,3 +1004,199 @@ html.light .cc-sparkline {
 [data-cc-motion="calm"] .cc-match-card {
   transition-duration: 0.001ms !important;
 }
+
+/* ==========================================================================
+   Sidebar Overlap Fix (>= 768px) & Chunk A Admin Hub / RBAC Modal Styles
+   ========================================================================== */
+
+@media (min-width: 768px) {
+  /* Keep .af-sidebar in flex flow (sticky) instead of fixed overlay so it NEVER overlaps .af-main or Admin content */
+  .af-root .af-sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    left: 0 !important;
+    height: 100dvh;
+    flex-shrink: 0;
+    transform: none !important;
+  }
+
+  .af-root[data-rail="true"] .af-sidebar {
+    width: var(--af-sidebar-rail-width, 76px);
+    min-width: var(--af-sidebar-rail-width, 76px);
+  }
+
+  .af-root .af-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 0 !important;
+  }
+
+  .af-root .af-content,
+  .af-root .cc-admin-stage {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
+/* --- Department Filter Pills (.cc-dept-pills) --- */
+.cc-dept-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cc-dept-pills button,
+.cc-dept-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-glass-2);
+  color: var(--cc-ink-2);
+  box-shadow: inset 0 0 0 1px var(--cc-rim);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s var(--cc-ease), color 0.2s var(--cc-ease), box-shadow 0.2s var(--cc-ease);
+}
+
+.cc-dept-pills button:hover,
+.cc-dept-pill:hover {
+  color: var(--cc-ink);
+  box-shadow: inset 0 0 0 1px var(--cc-emerald-rim);
+}
+
+.cc-dept-pills button[aria-selected="true"],
+.cc-dept-pills button.is-active,
+.cc-dept-pill.is-active {
+  background: linear-gradient(135deg, var(--cc-emerald-soft), var(--cc-cyan-soft));
+  color: var(--cc-emerald);
+  box-shadow: inset 0 0 0 1px var(--cc-emerald-rim);
+}
+
+/* --- Admin Match ID Quick Search (.cc-admin-match-search) --- */
+.cc-admin-match-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--cc-glass);
+  box-shadow: inset 0 1px 0 var(--cc-glass-hi), inset 0 0 0 1px var(--cc-rim);
+}
+
+.cc-admin-match-search input {
+  flex: 1 1 220px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cc-rim);
+  background: var(--cc-glass-2);
+  color: var(--cc-ink);
+  font-family: inherit;
+  font-size: 13.5px;
+}
+
+.cc-admin-match-search input:focus-visible {
+  outline: none;
+  border-color: var(--cc-emerald);
+  box-shadow: 0 0 0 3px var(--cc-emerald-soft);
+}
+
+/* --- RBAC Approval & Module Request Modals (.cc-rbac-modal-backdrop / .cc-rbac-modal) --- */
+.cc-rbac-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: var(--cc-scrim);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+}
+
+.cc-rbac-modal {
+  position: relative;
+  z-index: 151;
+  width: min(640px, 100%);
+  max-height: min(86dvh, 760px);
+  overflow-y: auto;
+  border-radius: 22px;
+  padding: 20px 22px;
+  background: var(--cc-glass);
+  backdrop-filter: blur(24px) saturate(1.35);
+  color: var(--cc-ink);
+  box-shadow:
+    inset 0 1px 0 var(--cc-glass-hi),
+    inset 0 0 0 1px var(--cc-rim-strong),
+    var(--cc-shadow-lg);
+  display: grid;
+  gap: 16px;
+  animation: cc-finder-in 0.24s var(--cc-ease) both;
+}
+
+.cc-rbac-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--cc-rim);
+}
+
+.cc-rbac-modal__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--cc-ink);
+}
+
+.cc-rbac-modal__body {
+  display: grid;
+  gap: 12px;
+}
+
+.cc-rbac-modal__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cc-rim);
+}
+
+@media (max-width: 760px) {
+  .cc-rbac-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .cc-rbac-modal {
+    border-radius: 22px 22px 0 0;
+    max-height: 92dvh;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-rbac-modal,
+  .cc-dept-pills button,
+  .cc-dept-pill {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+[data-cc-motion="calm"] .cc-rbac-modal,
+[data-cc-motion="calm"] .cc-dept-pills button,
+[data-cc-motion="calm"] .cc-dept-pill {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}

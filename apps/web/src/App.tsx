@@ -44,6 +44,7 @@ import { AdminCourtOperationsPage } from "./components/AdminCourtOperationsPage"
 import { AdminTournamentDashboardPanel } from "./components/AdminTournamentDashboardPanel";
 import { AdminRuleProfilesPage } from "./components/AdminRuleProfilesPage";
 import { AdminGlobalAuditLogPage } from "./components/AdminGlobalAuditLogPage";
+import { ArenaAdminHubPage } from "./components/ArenaAdminHubPage";
 import { PublicMatchSummaryPage } from "./components/PublicMatchSummaryPage";
 import { ArenaScoreShell } from "./components/ArenaScoreShell";
 import { ArenaScoreHomePage } from "./components/ArenaScoreHomePage";
@@ -8119,7 +8120,11 @@ function RoutedApp({ route }: { route: Route }) {
       case "admin":
         return (
           <ProtectedRoute requireAdmin>
-            <AdminDashboardHome />
+            <ArenaAdminHubPage
+              onNavigate={(href) => {
+                navigate(href);
+              }}
+            />
           </ProtectedRoute>
         );
       case "admin-matches":
@@ -8398,6 +8403,10 @@ function RoutedApp({ route }: { route: Route }) {
       {isAdminStageRoute ? <div className="finora-home-stage cc-admin-stage">{content}</div> : content}
     </ArenaScoreShell>
   );
+}
+
+export function LegacyAdminDashboardHome() {
+  return <AdminDashboardHome />;
 }
 
 export default function App() {
