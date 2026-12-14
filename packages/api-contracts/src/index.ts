@@ -1130,6 +1130,11 @@ export const cancelMatchSchema = z.object({
   reason: z.string().trim().min(3).max(300)
 });
 
+export const joinTeamInputSchema = z.object({
+  inviteCode: z.string().trim().min(3).max(50),
+  playerId: z.string().min(1)
+});
+
 export const displayBackgroundStyleSchema = z.enum([
   "DEFAULT_ARENA",
   "SOLID",

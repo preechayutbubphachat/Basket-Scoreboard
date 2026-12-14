@@ -6,14 +6,19 @@ import { createDatabasePool } from "./db.js";
 import { createAuthHandlers } from "./auth/sessionAuth.js";
 import { fastifyErrorHandler } from "./errors/apiErrors.js";
 import { registerSpaFallback } from "./frontend/spaFallback.js";
+import { registerAthleteRoutes } from "./routes/athleteRoutes.js";
 import { registerAuthRoutes } from "./routes/authRoutes.js";
 import { registerDeployDiagnosticsRoutes } from "./routes/deployDiagnosticsRoutes.js";
 import { registerDisplayScreenRoutes } from "./routes/displayScreenRoutes.js";
 import { registerMatchOfficialRoutes } from "./routes/matchOfficialRoutes.js";
 import { registerMatchRoutes } from "./routes/matchRoutes.js";
+import { registerMediaRoutes } from "./routes/mediaRoutes.js";
 import { registerOperatorRoutes } from "./routes/operatorRoutes.js";
+import { registerRm08RegistrationRoutes } from "./routes/rm08RegistrationRoutes.js";
 import { registerRosterRoutes } from "./routes/rosterRoutes.js";
 import { registerTournamentRoutes } from "./routes/tournamentRoutes.js";
+import { registerTournamentTeamAthleteRoutes } from "./routes/tournamentTeamAthleteRoutes.js";
+import { registerTournamentTeamManagementRoutes } from "./tournaments/tournamentTeamManagement.js";
 import {
   noopProjectionRealtime,
   registerProjectionRealtime,
@@ -54,6 +59,11 @@ export function buildApiApp(options: {
   registerTournamentRoutes(app, pool, auth);
   registerOperatorRoutes(app, pool, auth);
   registerDisplayScreenRoutes(app, pool, auth);
+  registerMediaRoutes(app, auth);
+  registerAthleteRoutes(app, pool, auth);
+  registerRm08RegistrationRoutes(app, pool, auth);
+  registerTournamentTeamManagementRoutes(app, pool, auth);
+  registerTournamentTeamAthleteRoutes(app, pool, auth);
   registerSpaFallback(
     app,
     options.frontendDistDir ? { frontendDistDir: options.frontendDistDir } : {}
