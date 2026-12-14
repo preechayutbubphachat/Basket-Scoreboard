@@ -98,8 +98,8 @@ Use only these status values:
 | RM-05 | Score Control Dashboard | `INTEGRATED` |
 | RM-06 | Foul Control Dashboard | `INTEGRATED` |
 | RM-07 | Timeout Dashboard | `INTEGRATED` |
-| RM-08 | Lineup / Roster Dashboard | `CURRENT` |
-| RM-09 | Match Pairing Dashboard | `PENDING` |
+| RM-08 | Lineup / Roster Dashboard | `INTEGRATED` |
+| RM-09 | Match Pairing Dashboard | `CURRENT` |
 | RM-10 | Court Operations Dashboard | `PENDING` |
 | RM-11 | Match Summary Dashboard | `PENDING` |
 | RM-12 | Historical Replay Dashboard | `PENDING` |
@@ -170,10 +170,14 @@ RM-07 official timeout source verification = INTEGRATED
 RM-07 timeout opportunity Task 012 = BLOCKED / IMMUTABLE / NOT INTEGRATED
 RM-07 canonical timeout opportunity Task 015 = INTEGRATED
 RM-07 timeout control Task 013 = INTEGRATED at 178a5aee0dece3bac083bf4a925aa5506b77934a
-RM-08 = CURRENT
-RM-08-D1 = DISCOVERY COMPLETE / P1 BLOCKED BY MISSING ELIGIBILITY SOURCE AND PRODUCT DECISIONS
-RM-09 through RM-18 = PENDING
-Next safe step: RM-08-D1 closeout; any RM-08-P1 implementation requires a new immutable Task, explicit reauthorization, and closure of its stated source/product/architecture gates
+RM-08 = INTEGRATED
+RM-08-D1 = DISCOVERY COMPLETE
+RM-08 baseline projection Task 004 = INTEGRATED at 53fc594ee6da2d40868f046cec0fca8035a2c566
+RM-08 security remediation Task 006 (H-ARCH-001) + PR #6-#11 = INTEGRATED at ec09074
+RM-08 Product Owner policy decisions (lock/captain/eligibility/correction) = APPROVED (`docs/rules/RM08_ROSTER_POLICY_DECISIONS.md`)
+RM-09 = CURRENT
+RM-10 through RM-18 = PENDING
+Next safe step: RM-09-D1 - Match Pairing Dashboard discovery and contract/visual gap audit (building on PR #11 pairing UI foundation)
 ```
 
 ## 6. Straight-Line Diagram
@@ -435,18 +439,20 @@ There is no parallel top-level path.
 
 ### RM-08 - Lineup / Roster Dashboard
 
-- Current milestone state: `CURRENT`; discovery Task `TASK-20260801-001-rm08-lineup-roster-discovery` completed the
-  repository, contract, database, event-model, security/privacy, source, product-decision, and visual gap audit from
-  `178a5aee0dece3bac083bf4a925aa5506b77934a`. Application source, tests, and migrations were not changed by D1.
-- Active slice: `RM-08-D1 - Lineup / Roster Dashboard discovery and contract/visual gap audit`.
-- D1 outcome: `DISCOVERY COMPLETE / P1 BLOCKED BY MISSING ELIGIBILITY SOURCE`. The verified FIBA 2024 rules delegate
-  eligibility to the organizing body's regulations; no approved competition-specific tournament registration,
-  eligibility, late-change, suspension, lock-timing, or correction-authority document is loaded. Lock, captain,
-  readiness, publication, and post-lock correction product decisions also remain unresolved.
+- Current milestone state: `INTEGRATED`; closure recorded on `2026-12-14` with Product Owner policy decisions in `docs/rules/RM08_ROSTER_POLICY_DECISIONS.md` (`PD-RM08-01` through `PD-RM08-04`).
+- Delivery evidence on `main`:
+  - `RM-08-D1` discovery (`02de152`)
+  - Task 004 authoritative event-sourced roster baseline projection, immutable snapshots (`017_create_match_roster_baseline_snapshots.sql`), protected/public serializers, and DB/domain tests (`53fc594`)
+  - Task 006 (`H-ARCH-001`) security remediation, role/assignment parity, and PR #6–#11 integration (`cbcf47d`..`ec09074`)
+  - Full verification passed (`904/969` tests with 65 DB/mounted skipped, `0` failed; `npm run build` and `npm run build:single` passed; event-store guard clean).
+- Resolved policy decisions (`docs/rules/RM08_ROSTER_POLICY_DECISIONS.md`):
+  - No automatic pre-match lock (edits allowed until `FINAL`/`CANCELLED`, append-only + audited).
+  - Captain is optional metadata (does not block confirmation or match start).
+  - Eligibility uses FIBA/Local Basic (`ACTIVE` match roster members added by Admin; external registration verification remains out of scope / not fabricated).
+  - Admin and assigned Scorer may correct rosters prior to finalization with reason and `audit_logs`.
 - Objective: deliver roster readiness, starters, captain, lock, and correction workflows.
 - Visual target: `Lineup Dashboard.png`.
 - Intended roles: admin and authorized assigned scorer/operator.
-- Current implementation state: admin roster and lineup routes/components exist; production-grade visual and permission closure is pending.
 - Domain dependencies: tournament roster, match roster, lineup events/read models, eligibility.
 - API/socket dependencies: existing roster/lineup APIs; protected writes only.
 - Database dependencies: roster tables plus event/audit evidence for match-affecting changes.
@@ -454,13 +460,9 @@ There is no parallel top-level path.
 - Acceptance: home/away roster panels, starter selection, readiness checklist, lock confirmation, audit-safe correction.
 - Tests: eligibility, lock/revocation, role denial, duplicate actions, responsive table/touch behavior.
 - Production gate: real roster/assignment verification.
-- Known blockers: roster-lock and captain policy decisions.
-- Source requirements: tournament eligibility governing document where required.
-- Next safe step: obtain and hash the applicable competition organizer's roster/eligibility regulations, resolve the
-  D1 product decisions, approve the proposed draft-row/event-projection boundary, then separately authorize a new
-  bounded P1 Task. D1 recommends protected event-sourced roster hydration and readiness-confirmation projection only;
-  P1 implementation is not authorized by this Roadmap update.
-- Next milestone: RM-09.
+- Known blockers: none for `INTEGRATED` closure; production deployment verification remains separate.
+- Source requirements: `docs/rules/RM08_ROSTER_POLICY_DECISIONS.md` + `docs/rules/RULES_PROFILE_FIBA.md`.
+- Next milestone: RM-09 (`CURRENT`).
 
 ### RM-09 - Match Pairing Dashboard
 
