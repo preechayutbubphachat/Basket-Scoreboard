@@ -4,6 +4,7 @@ import type { Pool } from "mysql2/promise";
 import { registerCors } from "./cors.js";
 import { createDatabasePool } from "./db.js";
 import { createAuthHandlers } from "./auth/sessionAuth.js";
+import { registerGoogleRoutes } from "./auth/googleRoutes.js";
 import { fastifyErrorHandler } from "./errors/apiErrors.js";
 import { registerSpaFallback } from "./frontend/spaFallback.js";
 import { registerUserDashboardRoutes } from "./auth/userDashboard.js";
@@ -57,6 +58,7 @@ export function buildApiApp(options: {
 
   registerDeployDiagnosticsRoutes(app);
   registerAuthRoutes(app, pool, auth);
+  registerGoogleRoutes(app, pool);
   registerMatchRoutes(app, pool, auth, realtime);
   registerMatchOfficialRoutes(app, pool, auth);
   registerRosterRoutes(app, pool, auth, realtime);

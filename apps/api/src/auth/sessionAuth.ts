@@ -113,6 +113,7 @@ type UserRow = RowDataPacket & {
   email: string;
   display_name: string;
   password_hash: string | null;
+  profile_image?: string | null;
   status: string;
 };
 
@@ -223,6 +224,10 @@ function getCookieName() {
   return process.env.AUTH_COOKIE_NAME || "basket_session";
 }
 
+function getCsrfCookieName() {
+  return process.env.AUTH_CSRF_COOKIE_NAME || "basket_csrf";
+}
+
 function getSessionTtlMinutes() {
   const value = Number(process.env.AUTH_SESSION_TTL_MINUTES || 480);
   return Number.isFinite(value) && value > 0 ? value : 480;
@@ -289,6 +294,33 @@ function sessionCookie(token: string, maxAgeSeconds?: number) {
 
 function clearSessionCookie() {
   return sessionCookie("", 0);
+}
+
+export function csrfCookie(token: string, maxAgeSeconds?: number) {
+  const parts = [
+    `${getCsrfCookieName()}=${encodeURIComponent(token)}`,
+    `SameSite=${getCookieSameSite()}`,
+    "Path=/"
+  ];
+
+  if (getCookieSecure()) {
+    parts.push("Secure");
+  }
+
+  const domain = getCookieDomain();
+  if (domain) {
+    parts.push(`Domain=${domain}`);
+  }
+
+  if (maxAgeSeconds !== undefined) {
+    parts.push(`Max-Age=${maxAgeSeconds}`);
+  }
+
+  return parts.join("; ");
+}
+
+export function clearCsrfCookie() {
+  return csrfCookie("", 0);
 }
 
 function safeCompareHash(rawToken: string, expectedHash: string) {
@@ -751,3 +783,163 @@ export async function rotateCsrfToken(pool: Pool, user: AuthenticatedUser) {
 }
 
 export { clearSessionCookie };
+
+function sanitizeSelfServiceRoles(roles: string[]): Array<"VIEWER" | "ATHLETE"> {
+  const valid = roles
+    .map((r) => r.trim().toUpperCase())
+    .filter((r): r is "VIEWER" | "ATHLETE" => r === "VIEWER" || r === "ATHLETE");
+  return valid.length > 0 ? Array.from(new Set(valid)) : ["VIEWER"];
+}
+
+async function ensureSelfServiceRoles(connection: PoolConnection, roles: Array<"VIEWER" | "ATHLETE">) {
+  for (const roleKey of roles) {
+    await connection.query(
+      "INSERT IGNORE INTO roles (role_id, role_key, role_name) VALUES (?, ?, ?)",
+      [randomUUID(), roleKey, roleKey === "ATHLETE" ? "Athlete" : "Viewer"]
+    );
+  }
+}
+
+export async function createSessionForOAuthProfile(
+  pool: Pool,
+  profile: {
+    provider?: "google" | "line" | "facebook";
+    email: string;
+    displayName?: string | null;
+    profileImage?: string | null;
+    requestedRoles?: string[];
+  }
+) {
+  const email = profile.email.trim().toLowerCase();
+  if (!email) {
+    return { ok: false as const, status: 400, error: reasonCodes.INVALID_CREDENTIALS };
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    let userRow = await findUserByEmail(connection, email);
+    const requestedRoles = profile.requestedRoles?.length
+      ? sanitizeSelfServiceRoles(profile.requestedRoles)
+      : (["VIEWER"] as Array<"VIEWER" | "ATHLETE">);
+
+    if (!userRow) {
+      const userId = randomUUID();
+      const fallbackLabel =
+        profile.provider === "line"
+          ? "LINE User"
+          : profile.provider === "facebook"
+            ? "Facebook User"
+            : "Google User";
+      const displayName = (profile.displayName || email.split("@")[0] || fallbackLabel).slice(
+        0,
+        160
+      );
+      await connection.query(
+        "INSERT INTO users (user_id, email, display_name, status, profile_image, created_at, updated_at) VALUES (?, ?, ?, 'ACTIVE', ?, NOW(3), NOW(3))",
+        [userId, email, displayName, profile.profileImage ?? null]
+      );
+      if (email === "preechayut49@gmail.com") {
+        await connection.query(
+          "INSERT IGNORE INTO roles (role_id, role_key, role_name) VALUES (?, 'SUPER_ADMIN', 'Super Admin')",
+          [randomUUID()]
+        );
+        await connection.query(
+          "INSERT IGNORE INTO user_roles (user_id, role_id, created_at) SELECT ?, role_id, NOW(3) FROM roles WHERE role_key = 'SUPER_ADMIN'",
+          [userId]
+        );
+      } else {
+        await ensureSelfServiceRoles(connection, requestedRoles);
+        for (const roleKey of requestedRoles) {
+          await connection.query(
+            "INSERT IGNORE INTO user_roles (user_id, role_id, created_at) SELECT ?, role_id, NOW(3) FROM roles WHERE role_key = ?",
+            [userId, roleKey]
+          );
+        }
+      }
+      userRow = await findUserByEmail(connection, email);
+    } else {
+      if (!userRow.profile_image && profile.profileImage) {
+        await connection.query("UPDATE users SET profile_image = ? WHERE user_id = ?", [
+          profile.profileImage,
+          userRow.user_id
+        ]);
+      }
+      if (profile.requestedRoles?.length && userRow.email !== "preechayut49@gmail.com") {
+        await ensureSelfServiceRoles(connection, requestedRoles);
+        for (const roleKey of requestedRoles) {
+          await connection.query(
+            "INSERT IGNORE INTO user_roles (user_id, role_id, created_at) SELECT ?, role_id, NOW(3) FROM roles WHERE role_key = ?",
+            [userRow.user_id, roleKey]
+          );
+        }
+      }
+      userRow = await findUserByEmail(connection, email);
+    }
+
+    if (!userRow) {
+      await connection.rollback();
+      return { ok: false as const, status: 401, error: reasonCodes.INVALID_CREDENTIALS };
+    }
+    if (userRow.status !== "ACTIVE") {
+      await connection.rollback();
+      return { ok: false as const, status: 403, error: reasonCodes.USER_INACTIVE };
+    }
+
+    const { roles, permissions } = await loadRolesAndPermissions(connection, userRow.user_id);
+    const matchAssignments = await getUserMatchAssignments(connection, userRow.user_id);
+    const sessionToken = randomToken();
+    const csrfToken = randomToken();
+    const sessionId = randomUUID();
+    const expiresAt = new Date(Date.now() + getSessionTtlMinutes() * 60_000);
+
+    await connection.query(
+      "INSERT INTO user_sessions (id, user_id, session_token_hash, csrf_token_hash, status, expires_at, created_at, ip_address_hash, user_agent_hash) VALUES (?, ?, ?, ?, 'ACTIVE', ?, NOW(3), ?, ?)",
+      [
+        sessionId,
+        userRow.user_id,
+        sha256(sessionToken),
+        sha256(csrfToken),
+        expiresAt,
+        null,
+        null
+      ]
+    );
+    await connection.query("UPDATE users SET last_login_at = NOW(3) WHERE user_id = ?", [
+      userRow.user_id
+    ]);
+    await connection.commit();
+
+    return {
+      ok: true as const,
+      sessionToken,
+      csrfToken,
+      cookie: sessionCookie(sessionToken, getSessionTtlMinutes() * 60),
+      user: publicUser(userRow, roles, permissions, matchAssignments, {
+        id: sessionId,
+        user_id: userRow.user_id,
+        session_token_hash: "",
+        csrf_token_hash: "",
+        status: "ACTIVE",
+        expires_at: expiresAt
+      } as SessionRow)
+    };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function createSessionForGoogleProfile(
+  pool: Pool,
+  profile: {
+    email: string;
+    displayName?: string | null;
+    profileImage?: string | null;
+    requestedRoles?: string[];
+  }
+) {
+  return createSessionForOAuthProfile(pool, { ...profile, provider: "google" });
+}
