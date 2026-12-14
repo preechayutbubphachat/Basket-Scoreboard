@@ -211,8 +211,9 @@ RM-17 = INTEGRATED
 RM-17-D1 = DISCOVERY COMPLETE (`docs/design/RM17_D1_PUBLIC_STANDINGS_DISCOVERY.md`)
 RM-17-P1 = IMPLEMENTATION COMPLETE (Public Standings Unpublished-Match Exclusion, Shared Tie Ranking, Win% & Recent Form API)
 RM-17-P2 = IMPLEMENTATION COMPLETE (ArenaTournamentStandingsPage Summary KPIs, Provisional NEEDS_SOURCE Notice, Win%, Form & Tie Status UI)
-RM-18 = CURRENT
-Next safe step: RM-18 - Full-System UI, Security, Realtime & Production Closure verification
+RM-18 = INTEGRATED (PRODUCTION GATE PENDING OWNER APPROVAL)
+RM-18-CLOSURE = FULL-SYSTEM SECURITY, RBAC, PUBLIC/PRIVATE BOUNDARY, BUILD & ROLLBACK VERIFIED (`docs/design/RM18_FULL_SYSTEM_CLOSURE_REPORT.md`)
+All 19/19 Roadmap Milestones (RM-00 through RM-18) are INTEGRATED on `main`. Next owner-controlled gate: approved Staging/Production cutover & live MariaDB integration smoke.
 ```
 
 ## 6. Straight-Line Diagram
