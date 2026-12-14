@@ -39,6 +39,10 @@ export async function getTournamentStandings(
     return null;
   }
 
+  const publicMatchFilter = options.publicOnly
+    ? "AND m.status IN ('SCHEDULED', 'LIVE', 'FINAL', 'FINISHED')"
+    : "";
+
   const [rows] = await pool.query<StandingsMatchRow[]>(
     `
     SELECT
@@ -55,6 +59,7 @@ export async function getTournamentStandings(
     LEFT JOIN match_projections mp ON mp.match_id = m.match_id
       AND mp.projection_type = 'scoreboard'
     WHERE m.tournament_id = ?
+      ${publicMatchFilter}
     ORDER BY m.scheduled_at IS NULL, m.scheduled_at ASC, m.created_at ASC
     `,
     [tournamentId]
@@ -67,6 +72,9 @@ export async function getTournamentStandings(
   for (const row of rows) {
     const projection = row.projection_data ? parseJsonField<ProjectionLike>(row.projection_data) ?? {} : {};
     const status = stringOrNull(projection.status) ?? row.match_status ?? "SCHEDULED";
+    if (options.publicOnly && isUnpublishedMatchStatus(row.match_status ?? status)) {
+      continue;
+    }
     const homeScore = numberOrDefault(projection.homeScore, 0);
     const awayScore = numberOrDefault(projection.awayScore, 0);
     const home = row.home_team_id ? getOrCreateRow(teams, row.home_team_id, row.home_team_name ?? "HOME") : null;
@@ -97,7 +105,7 @@ export async function getTournamentStandings(
     );
   });
 
-  markProvisionalTies(sortedRows);
+  markProvisionalTiesAndRanks(sortedRows);
 
   return {
     tournamentId: tournament.tournamentId,
@@ -125,17 +133,20 @@ function getOrCreateRow(teams: Map<string, MutableStandingsRow>, teamId: string,
   }
 
   const created: MutableStandingsRow = {
+    rank: 1,
     teamId,
     teamName,
     played: 0,
     wins: 0,
     losses: 0,
+    winPct: null,
     pointsFor: 0,
     pointsAgainst: 0,
     pointDifferential: 0,
     finishedMatchesCounted: 0,
     liveMatchesExcluded: 0,
     scheduledMatchesExcluded: 0,
+    recentForm: [],
     tieStatus: "CLEAR",
     unresolvedResult: false
   };
@@ -166,21 +177,56 @@ function applyFinishedResult(
   }
 
   if (homeScore === awayScore) {
-    if (home) home.unresolvedResult = true;
-    if (away) away.unresolvedResult = true;
+    if (home) {
+      home.unresolvedResult = true;
+      pushRecentForm(home, "T");
+      home.winPct = computeWinPct(home.wins, home.played);
+    }
+    if (away) {
+      away.unresolvedResult = true;
+      pushRecentForm(away, "T");
+      away.winPct = computeWinPct(away.wins, away.played);
+    }
     return;
   }
 
   if (homeScore > awayScore) {
-    if (home) home.wins += 1;
-    if (away) away.losses += 1;
+    if (home) {
+      home.wins += 1;
+      pushRecentForm(home, "W");
+      home.winPct = computeWinPct(home.wins, home.played);
+    }
+    if (away) {
+      away.losses += 1;
+      pushRecentForm(away, "L");
+      away.winPct = computeWinPct(away.wins, away.played);
+    }
   } else {
-    if (away) away.wins += 1;
-    if (home) home.losses += 1;
+    if (away) {
+      away.wins += 1;
+      pushRecentForm(away, "W");
+      away.winPct = computeWinPct(away.wins, away.played);
+    }
+    if (home) {
+      home.losses += 1;
+      pushRecentForm(home, "L");
+      home.winPct = computeWinPct(home.wins, home.played);
+    }
   }
 }
 
-function markProvisionalTies(rows: MutableStandingsRow[]) {
+function pushRecentForm(row: MutableStandingsRow, outcome: "W" | "L" | "T") {
+  const list = row.recentForm ?? [];
+  list.push(outcome);
+  row.recentForm = list.slice(-5);
+}
+
+function computeWinPct(wins: number, played: number): number | null {
+  if (played <= 0) return null;
+  return Math.round((wins / played) * 1000) / 1000;
+}
+
+function markProvisionalTiesAndRanks(rows: MutableStandingsRow[]) {
   const buckets = new Map<string, MutableStandingsRow[]>();
   for (const row of rows) {
     const key = `${row.wins}:${row.pointDifferential}:${row.pointsFor}`;
@@ -189,10 +235,23 @@ function markProvisionalTies(rows: MutableStandingsRow[]) {
     buckets.set(key, bucket);
   }
 
-  for (const row of rows) {
+  let previousKey: string | null = null;
+  let currentRank = 1;
+  for (let idx = 0; idx < rows.length; idx += 1) {
+    const row = rows[idx]!;
     const key = `${row.wins}:${row.pointDifferential}:${row.pointsFor}`;
+    if (previousKey !== key) {
+      currentRank = idx + 1;
+      previousKey = key;
+    }
+    row.rank = currentRank;
     row.tieStatus = row.unresolvedResult || (buckets.get(key)?.length ?? 0) > 1 ? "TIE_UNRESOLVED" : "CLEAR";
   }
+}
+
+function isUnpublishedMatchStatus(status: string) {
+  const normalized = status.trim().toUpperCase();
+  return normalized === "DRAFT" || normalized === "POSTPONED" || normalized === "CANCELLED";
 }
 
 function isFinishedStatus(status: string) {

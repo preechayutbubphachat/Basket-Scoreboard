@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { getDefaultApiBaseUrl } from "../lib/apiClient";
 import { useArenaUi } from "./ArenaScoreShell";
 
-type TournamentOption = {
+export type StandingsTournamentOption = {
   tournamentId: string;
   name: string;
   status: string;
@@ -11,8 +11,8 @@ type TournamentOption = {
   finishedMatchCount?: number;
 };
 
-type StandingRow = {
-  rank: number;
+export type PublicStandingRow = {
+  rank?: number;
   teamId: string;
   teamName: string;
   played: number;
@@ -21,15 +21,17 @@ type StandingRow = {
   pointsFor: number;
   pointsAgainst: number;
   pointDifferential: number;
-  winPct?: number;
+  winPct?: number | null;
+  recentForm?: Array<"W" | "L" | "T">;
+  tieStatus?: "CLEAR" | "TIE_UNRESOLVED";
 };
 
-type StandingsResponse = {
+export type PublicStandingsResponseData = {
   tournamentId: string;
   tournamentName: string;
   isOfficial?: boolean;
   rulesNotice?: string;
-  rows: StandingRow[];
+  rows: PublicStandingRow[];
   summary?: {
     teamCount: number;
     finishedMatchCount: number;
@@ -37,24 +39,43 @@ type StandingsResponse = {
   };
 };
 
-export function ArenaTournamentStandingsPage({ tournamentId }: { tournamentId?: string }) {
+export function formatStandingsWinPct(row: PublicStandingRow): string {
+  if (typeof row.winPct === "number" && Number.isFinite(row.winPct)) {
+    return `${(row.winPct * 100).toFixed(1)}%`;
+  }
+  if (row.played > 0) {
+    return `${((row.wins / row.played) * 100).toFixed(1)}%`;
+  }
+  return "—";
+}
+
+export function ArenaTournamentStandingsPage({
+  tournamentId,
+  initialData,
+  initialTournaments
+}: {
+  tournamentId?: string;
+  initialData?: PublicStandingsResponseData | null;
+  initialTournaments?: StandingsTournamentOption[];
+}) {
   const { lang } = useArenaUi();
-  const [tournaments, setTournaments] = useState<TournamentOption[]>([]);
+  const [tournaments, setTournaments] = useState<StandingsTournamentOption[]>(initialTournaments ?? []);
   const [statusFilter, setStatusFilter] = useState<"all" | "live" | "finished" | "upcoming">("all");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState(tournamentId ?? "");
-  const [standings, setStandings] = useState<StandingsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState(tournamentId ?? initialData?.tournamentId ?? "");
+  const [standings, setStandings] = useState<PublicStandingsResponseData | null>(initialData ?? null);
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
 
   const t = (th: string, en: string) => (lang === "th" ? th : en);
 
   useEffect(() => {
+    if (initialTournaments) return;
     let cancelled = false;
     fetch(`${getDefaultApiBaseUrl()}/public/tournaments`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((json: { data?: { tournaments?: TournamentOption[] } } | null) => {
+      .then((json: { data?: { tournaments?: StandingsTournamentOption[] } } | null) => {
         if (cancelled) return;
         const list = json?.data?.tournaments ?? [];
         setTournaments(list);
@@ -66,7 +87,7 @@ export function ArenaTournamentStandingsPage({ tournamentId }: { tournamentId?: 
     return () => {
       cancelled = true;
     };
-  }, [tournamentId]);
+  }, [tournamentId, initialTournaments]);
 
   useEffect(() => {
     if (tournamentId) setSelectedId(tournamentId);
@@ -87,7 +108,7 @@ export function ArenaTournamentStandingsPage({ tournamentId }: { tournamentId?: 
         setError(t("ไม่สามารถโหลดตารางคะแนนได้", "Failed to load standings."));
         return;
       }
-      const json = (await res.json()) as { data?: StandingsResponse };
+      const json = (await res.json()) as { data?: PublicStandingsResponseData };
       setStandings(json.data ?? null);
     } catch {
       setError(t("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ", "Network error loading standings."));
@@ -97,8 +118,9 @@ export function ArenaTournamentStandingsPage({ tournamentId }: { tournamentId?: 
   }, [selectedId, lang]);
 
   useEffect(() => {
+    if (initialData && selectedId === initialData.tournamentId) return;
     void loadStandings();
-  }, [loadStandings]);
+  }, [loadStandings, initialData, selectedId]);
 
   const counts = useMemo(() => {
     let live = 0;
@@ -154,14 +176,16 @@ export function ArenaTournamentStandingsPage({ tournamentId }: { tournamentId?: 
               <span className="finora-live-badge">
                 <span className="finora-live-badge-dot" aria-hidden="true" />
                 <span>
-                  {standings?.isOfficial ? t("รับรองผลทางการ", "Official") : t("ซิงก์ตารางอัตโนมัติ", "Live Sync")}
+                  {standings?.isOfficial
+                    ? t("รับรองผลทางการ", "Official")
+                    : t("ตารางคะแนนชั่วคราว (Provisional)", "Provisional Standings")}
                 </span>
               </span>
             </div>
             <p className="finora-kpi-header-sub">
               {t(
-                "เลือกทัวร์นาเมนต์เพื่อดูตารางคะแนน อัตราชนะ และผลต่างแต้มแบบเรียลไทม์",
-                "Select a tournament to inspect live rankings, win rates, and point differentials."
+                "เลือกทัวร์นาเมนต์เพื่อดูตารางคะแนน อัตราชนะ ฟอร์มล่าสุด และผลต่างแต้มจากแมตช์ที่จบแล้ว",
+                "Select a tournament to inspect standings, win rate, recent form, and point differentials from finalized matches."
               )}
             </p>
           </div>
@@ -279,14 +303,59 @@ export function ArenaTournamentStandingsPage({ tournamentId }: { tournamentId?: 
           </div>
         ) : null}
 
-        {error ? <p className="error">{error}</p> : null}
+        {standings?.summary ? (
+          <section className="finora-kpi-section" aria-label={t("สรุปตารางคะแนน", "Standings Summary")}>
+            <div className="finora-kpi-grid">
+              <article className="finora-kpi-card">
+                <div className="finora-kpi-card-top">
+                  <span className="finora-kpi-label">{t("จำนวนทีม", "Teams")}</span>
+                  <span className="finora-kpi-icon" aria-hidden="true">🏀</span>
+                </div>
+                <p className="finora-kpi-value">{standings.summary.teamCount}</p>
+              </article>
+              <article className="finora-kpi-card">
+                <div className="finora-kpi-card-top">
+                  <span className="finora-kpi-label">{t("แมตช์ที่นับผลแล้ว", "Finalized Counted")}</span>
+                  <span className="finora-kpi-icon" aria-hidden="true">🏁</span>
+                </div>
+                <p className="finora-kpi-value tone-emerald">{standings.summary.finishedMatchCount}</p>
+              </article>
+              <article className="finora-kpi-card">
+                <div className="finora-kpi-card-top">
+                  <span className="finora-kpi-label">{t("รอแข่ง / กำลังแข่ง (ยังไม่นับ)", "Excluded (Live/Scheduled)")}</span>
+                  <span className="finora-kpi-icon" aria-hidden="true">⏳</span>
+                </div>
+                <p className="finora-kpi-value tone-cyan">{standings.summary.excludedMatchCount}</p>
+              </article>
+            </div>
+          </section>
+        ) : null}
+
+        {standings && !standings.isOfficial && standings.rulesNotice ? (
+          <div
+            role="note"
+            className="finora-kpi-card"
+            style={{ marginBottom: 14, borderColor: "rgba(251, 191, 36, 0.35)" }}
+          >
+            <p className="finora-kpi-sub" style={{ margin: 0 }}>
+              <strong>{t("หมายเหตุการจัดอันดับ:", "Standings Notice:")}</strong> {standings.rulesNotice}
+            </p>
+          </div>
+        ) : null}
+
+        {error ? <p className="error" role="alert">{error}</p> : null}
 
         {loading && !standings ? (
           <p className="finora-kpi-sub">{t("กำลังโหลดตารางคะแนน...", "Loading standings...")}</p>
         ) : !standings || standings.rows.length === 0 ? (
-          <p className="finora-kpi-sub">
-            {t("ยังไม่มีข้อมูลตารางคะแนนสำหรับทัวร์นาเมนต์นี้", "No standings rows available for this tournament yet.")}
-          </p>
+          <div className="finora-kpi-card" role="status" style={{ textAlign: "center", padding: "24px 16px" }}>
+            <p className="finora-kpi-sub" style={{ marginBottom: 12 }}>
+              {t("ยังไม่มีข้อมูลตารางคะแนนสำหรับทัวร์นาเมนต์นี้", "No standings rows available for this tournament yet.")}
+            </p>
+            <a className="finora-header-cta is-secondary tactile-btn" href="/public/tournaments">
+              {t("กลับไปหน้ารายการทัวร์นาเมนต์", "Browse all tournaments")}
+            </a>
+          </div>
         ) : (
           <div className="table-scroll">
             <table>
@@ -297,9 +366,12 @@ export function ArenaTournamentStandingsPage({ tournamentId }: { tournamentId?: 
                   <th>{t("แข่ง", "P")}</th>
                   <th>{t("ชนะ", "W")}</th>
                   <th>{t("แพ้", "L")}</th>
+                  <th>{t("ชนะ%", "Win%")}</th>
                   <th>{t("ได้", "PF")}</th>
                   <th>{t("เสีย", "PA")}</th>
                   <th>{t("ผลต่าง", "+/-")}</th>
+                  <th>{t("ฟอร์ม", "Form")}</th>
+                  <th>{t("สถานะ", "Status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -310,9 +382,22 @@ export function ArenaTournamentStandingsPage({ tournamentId }: { tournamentId?: 
                     <td>{row.played}</td>
                     <td>{row.wins}</td>
                     <td>{row.losses}</td>
+                    <td>{formatStandingsWinPct(row)}</td>
                     <td>{row.pointsFor}</td>
                     <td>{row.pointsAgainst}</td>
                     <td>{row.pointDifferential > 0 ? `+${row.pointDifferential}` : row.pointDifferential}</td>
+                    <td>
+                      {row.recentForm && row.recentForm.length > 0
+                        ? row.recentForm.join("-")
+                        : "—"}
+                    </td>
+                    <td>
+                      {row.tieStatus === "TIE_UNRESOLVED" ? (
+                        <span className="finora-live-badge">{t("รอตัดสินแต้มเท่า", "TIE_UNRESOLVED")}</span>
+                      ) : (
+                        <span className="finora-kpi-sub">{t("ปกติ", "CLEAR")}</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

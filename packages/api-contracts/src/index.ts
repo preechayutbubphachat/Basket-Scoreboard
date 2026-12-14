@@ -846,18 +846,23 @@ export type TournamentLiveDashboardResponse = {
 
 export type TournamentStandingsTieStatus = "CLEAR" | "TIE_UNRESOLVED";
 
+export type TournamentStandingsFormResult = "W" | "L" | "T";
+
 export type TournamentStandingsRow = {
+  rank?: number;
   teamId: string;
   teamName: string;
   played: number;
   wins: number;
   losses: number;
+  winPct?: number | null;
   pointsFor: number;
   pointsAgainst: number;
   pointDifferential: number;
   finishedMatchesCounted: number;
   liveMatchesExcluded: number;
   scheduledMatchesExcluded: number;
+  recentForm?: TournamentStandingsFormResult[];
   tieStatus: TournamentStandingsTieStatus;
 };
 

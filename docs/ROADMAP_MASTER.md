@@ -207,9 +207,12 @@ RM-16 = INTEGRATED
 RM-16-D1 = DISCOVERY COMPLETE (`docs/design/RM16_D1_PUBLIC_SCHEDULE_DISCOVERY.md`)
 RM-16-P1 = IMPLEMENTATION COMPLETE (Public Schedule Allowlist Sanitization, Sequence Stripping & Query Filters API)
 RM-16-P2 = IMPLEMENTATION COMPLETE (ArenaTournamentSchedulePage Time/Venue TBD, No-Fake-Score, Court/Search Filters & Safe Empty States)
-RM-17 = CURRENT
-RM-18 = PENDING
-Next safe step: RM-17-D1 - Public Standings Dashboard discovery and contract/visual gap audit
+RM-17 = INTEGRATED
+RM-17-D1 = DISCOVERY COMPLETE (`docs/design/RM17_D1_PUBLIC_STANDINGS_DISCOVERY.md`)
+RM-17-P1 = IMPLEMENTATION COMPLETE (Public Standings Unpublished-Match Exclusion, Shared Tie Ranking, Win% & Recent Form API)
+RM-17-P2 = IMPLEMENTATION COMPLETE (ArenaTournamentStandingsPage Summary KPIs, Provisional NEEDS_SOURCE Notice, Win%, Form & Tie Status UI)
+RM-18 = CURRENT
+Next safe step: RM-18 - Full-System UI, Security, Realtime & Production Closure verification
 ```
 
 ## 6. Straight-Line Diagram
