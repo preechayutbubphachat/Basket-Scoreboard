@@ -31,7 +31,13 @@ describe("MariaDB migration foundation", () => {
       "014_allow_multi_event_commands.sql",
       "015_create_match_head_coach_designations.sql",
       "016_create_match_assistant_coach_designations.sql",
-      "017_create_match_roster_baseline_snapshots.sql"
+      "017_create_match_roster_baseline_snapshots.sql",
+      "018_create_rm08_registration_boundaries.sql",
+      "019_create_tournament_team_management.sql",
+      "020_limit_tournament_athlete_to_one_team.sql",
+      "021_user_identity_profile.sql",
+      "022_tournament_athlete_temporary.sql",
+      "023_allow_tournament_athletes_in_match_roster.sql"
     ]);
   });
 

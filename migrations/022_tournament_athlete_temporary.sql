@@ -1,0 +1,1 @@
+ALTER TABLE tournament_team_athletes ADD COLUMN is_mock BOOLEAN NOT NULL DEFAULT FALSE;
