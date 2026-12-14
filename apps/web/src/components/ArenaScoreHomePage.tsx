@@ -380,9 +380,13 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
             href="/public/tournaments"
             className="zenyvo-nt-feature-card glow-blue motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            <ArenaHexBadge tone="blue">
-              <ArenaIconBuilding size={20} />
-            </ArenaHexBadge>
+            <div className="zenyvo-nt-hex-badge hex-blue" aria-hidden="true">
+              <div className="zenyvo-nt-hex-inner">
+                <ArenaHexBadge tone="blue">
+                  <ArenaIconBuilding size={20} />
+                </ArenaHexBadge>
+              </div>
+            </div>
             <h3 className="zenyvo-nt-feature-title">{t("แมตช์เด่นประจำวัน", "Daily Featured Matches")}</h3>
             <span className="zenyvo-nt-feature-sub">
               {t(
@@ -396,9 +400,13 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
             href="/public/tournaments"
             className="zenyvo-nt-feature-card glow-purple motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            <ArenaHexBadge tone="purple">
-              <ArenaIconBolt size={20} />
-            </ArenaHexBadge>
+            <div className="zenyvo-nt-hex-badge hex-purple" aria-hidden="true">
+              <div className="zenyvo-nt-hex-inner">
+                <ArenaHexBadge tone="purple">
+                  <ArenaIconBolt size={20} />
+                </ArenaHexBadge>
+              </div>
+            </div>
             <h3 className="zenyvo-nt-feature-title">{t("โปรแกรมการแข่งขัน", "Upcoming Matches")}</h3>
             <span className="zenyvo-nt-feature-sub">
               {t(
@@ -412,12 +420,16 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
             href="/public/standings"
             className="zenyvo-nt-feature-card glow-emerald motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            <ArenaHexBadge tone="emerald">
-              <ArenaIconChart size={20} />
-            </ArenaHexBadge>
-            <h3 className="zenyvo-nt-feature-title">{t("สถิติ & ตารางคะแนน", "Stats & Standings")}</h3>
+            <div className="zenyvo-nt-hex-badge hex-emerald" aria-hidden="true">
+              <div className="zenyvo-nt-hex-inner">
+                <ArenaHexBadge tone="emerald">
+                  <ArenaIconChart size={20} />
+                </ArenaHexBadge>
+              </div>
+            </div>
+            <h3 className="zenyvo-nt-feature-title">{t("สถิติ & ตารางคะแนน", "Standings & Stats")}</h3>
             <span className="zenyvo-nt-feature-sub">
-              {t("อัปเดตผลต่างแต้มและอันดับเรียลไทม์ 100%", "100% real-time point differential & rankings")}
+              {t("อัปเดตผลต่างแต้มและอันดับเรียลไทม์ 100%", "100% Real-Time Point Diff & Rankings")}
             </span>
           </a>
         </div>
@@ -575,30 +587,154 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
             </div>
           </div>
 
-          <div className="cc-ratio-bar-card" style={{ marginTop: 14 }}>
-            <div className="cc-ratio-bar-card__head">
-              <h3 className="cc-ratio-bar-card__title">
-                {t("สัดส่วนสถานะการแข่งขันในระบบ", "Match Status Distribution")}
-              </h3>
-              <div className="cc-ratio-bar-card__legend">
-                <span className="cc-ratio-dot is-live">
-                  {t("กำลังแข่ง", "Live")} {kpis.live} ({kpis.livePct}%)
+          <div className="finora-allocation-card cc-ratio-bar-card motion-glass-interactive motion-stagger-enter">
+            <div className="finora-allocation-head">
+              <p className="finora-allocation-title">
+                {t("สัดส่วนสถานะการแข่งขันในระบบ", "Tournament Match Status Breakdown")}
+              </p>
+              <div className="finora-allocation-legend">
+                <span className="finora-alloc-pill">
+                  <span className="finora-alloc-dot is-live" aria-hidden="true" />
+                  <span>{t(`กำลังแข่ง ${kpis.live} (${kpis.livePct}%)`, `Live ${kpis.live} (${kpis.livePct}%)`)}</span>
                 </span>
-                <span className="cc-ratio-dot is-finished">
-                  {t("แข่งจบแล้ว", "Finished")} {kpis.finished} ({kpis.finishedPct}%)
+                <span className="finora-alloc-pill">
+                  <span className="finora-alloc-dot is-finished" aria-hidden="true" />
+                  <span>{t(`จบแล้ว ${kpis.finished} (${kpis.finishedPct}%)`, `Completed ${kpis.finished} (${kpis.finishedPct}%)`)}</span>
                 </span>
-                <span className="cc-ratio-dot is-upcoming">
-                  {t("รอแข่งขัน", "Upcoming")} {kpis.upcoming} ({kpis.upcomingPct}%)
+                <span className="finora-alloc-pill">
+                  <span className="finora-alloc-dot is-upcoming" aria-hidden="true" />
+                  <span>{t(`รอแข่ง ${kpis.upcoming} (${kpis.upcomingPct}%)`, `Upcoming ${kpis.upcoming} (${kpis.upcomingPct}%)`)}</span>
                 </span>
               </div>
             </div>
-            <div className="cc-ratio-track" role="img" aria-label={t("แถบสัดส่วนสถานะการแข่งขัน", "Match status ratio bar")}>
-              <span className="cc-ratio-seg is-live" style={{ width: `${kpis.livePct}%` }} />
-              <span className="cc-ratio-seg is-finished" style={{ width: `${kpis.finishedPct}%` }} />
-              <span className="cc-ratio-seg is-upcoming" style={{ width: `${kpis.upcomingPct}%` }} />
+            <div className="finora-allocation-track" aria-hidden="true">
+              {kpis.totalMatches === 0 ? (
+                <div className="finora-allocation-seg is-empty motion-progress-sweep motion-progress-sheen" style={{ width: "100%" }} />
+              ) : (
+                <>
+                  {kpis.live > 0 ? (
+                    <div
+                      className="finora-allocation-seg is-live motion-progress-sweep motion-progress-sheen"
+                      style={{ width: `${Math.max(4, (kpis.live / kpis.totalMatches) * 100)}%` }}
+                    />
+                  ) : null}
+                  {kpis.finished > 0 ? (
+                    <div
+                      className="finora-allocation-seg is-finished motion-progress-sweep motion-progress-sheen"
+                      style={{ width: `${Math.max(4, (kpis.finished / kpis.totalMatches) * 100)}%` }}
+                    />
+                  ) : null}
+                  {kpis.upcoming > 0 ? (
+                    <div
+                      className="finora-allocation-seg is-upcoming motion-progress-sweep motion-progress-sheen"
+                      style={{ width: `${Math.max(4, (kpis.upcoming / kpis.totalMatches) * 100)}%` }}
+                    />
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
         </section>
+
+        {/* Active Tournaments Section — 1:1 original classes */}
+        {tournaments.length > 0 && activeTab !== "sponsors" && activeTab !== "donations" ? (
+          <section className="zenyvo-home-section" aria-labelledby="featured-tournaments-heading">
+            <div className="zenyvo-section-header">
+              <div className="zenyvo-section-title-wrap">
+                <h2 id="featured-tournaments-heading">
+                  <ArenaIconTrophy size={18} />
+                  <span>{t("ทัวร์นาเมนต์ที่กำลังดำเนินการ", "Active Tournaments")}</span>
+                </h2>
+                <p>{t("เลือกชมการแข่งขันสดและผลคะแนนโหมดแสดงผล", "Select a tournament to watch live scoring and schedules.")}</p>
+              </div>
+              <a className="zenyvo-section-link tactile-btn" href="/public/tournaments">
+                <span>
+                  {t("ดูทั้งหมด", "View All")} ({tournaments.length})
+                </span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+
+            <div className="match-grid mender-tourney-grid">
+              {tournaments.slice(0, 2).map((item) => {
+                const matchCount = item.matchCount ?? 0;
+                const liveCount = item.liveMatchCount ?? 0;
+                const finishedCount = item.finishedMatchCount ?? 0;
+                const statusTag = liveCount > 0 ? "LIVE" : item.status;
+                const pct = matchCount > 0 ? Math.round((finishedCount / matchCount) * 100) : 0;
+                const scheduleHref = `/public/tournaments/${encodeURIComponent(item.tournamentId)}/schedule`;
+                const standingsHref = `/public/tournaments/${encodeURIComponent(item.tournamentId)}/standings`;
+
+                return (
+                  <article
+                    key={item.tournamentId}
+                    className="match-card zenyvo-tournament-card mender-tourney-card motion-glass-interactive motion-stagger-enter"
+                    data-status={statusTag}
+                  >
+                    <div className="mender-tourney-head">
+                      <div className="mender-tourney-identity">
+                        <span className="mender-tourney-emblem" aria-hidden="true">
+                          <ArenaIconTrophy size={18} />
+                        </span>
+                        <div className="mender-tourney-titles">
+                          <h2>{item.name}</h2>
+                          <span className="mender-tourney-sub">
+                            {t(`FIBA 5v5 • ${matchCount} นัดในโปรแกรม`, `FIBA 5v5 • ${matchCount} Scheduled Fixtures`)}
+                          </span>
+                        </div>
+                      </div>
+                      <span className={`zenyvo-status-tag status-${statusTag.toLowerCase()}`} data-status={statusTag}>
+                        {statusTag === "LIVE" ? <span className="zenyvo-pulse-dot" aria-hidden="true" /> : null}
+                        <span>{statusTag}</span>
+                      </span>
+                    </div>
+
+                    <div className="mender-tourney-telemetry">
+                      <dl className="mender-tourney-stats">
+                        <div className="mender-tourney-stat">
+                          <dt>{t("นัดทั้งหมด", "Total")}</dt>
+                          <dd>{matchCount}</dd>
+                        </div>
+                        <div className="mender-tourney-stat is-live">
+                          <dt>{t("กำลังแข่ง", "Live")}</dt>
+                          <dd>
+                            {liveCount > 0 ? <span className="zenyvo-live-counter-pill">{liveCount}</span> : liveCount}
+                          </dd>
+                        </div>
+                        <div className="mender-tourney-stat">
+                          <dt>{t("จบแล้ว", "Done")}</dt>
+                          <dd>{finishedCount}</dd>
+                        </div>
+                        <div className="mender-tourney-stat is-pct">
+                          <dt>{t("ความคืบหน้า", "Progress")}</dt>
+                          <dd>{pct}%</dd>
+                        </div>
+                      </dl>
+                      <div className="mender-tourney-progress-track" aria-hidden="true">
+                        <div
+                          className={`mender-tourney-progress-fill${statusTag === "LIVE" ? " is-live" : ""}`}
+                          style={{ width: `${Math.max(pct, liveCount > 0 ? 12 : 4)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="button-row mender-tourney-actions">
+                      <a className="button-link mender-tourney-btn is-primary tactile-btn" href={scheduleHref}>
+                        {t("จอสด 16:9", "Display 16:9")}
+                      </a>
+                      <a className="button-link secondary mender-tourney-btn tactile-btn" href={scheduleHref}>
+                        {t("โปรแกรม", "Schedule")}
+                      </a>
+                      <a className="button-link secondary mender-tourney-btn tactile-btn" href={standingsHref}>
+                        {t("ตารางคะแนน", "Standings")}
+                      </a>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         {/* Dynamic Tab Section */}
         {activeTab === "sponsors" ? (
