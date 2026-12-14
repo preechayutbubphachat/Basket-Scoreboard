@@ -2338,3 +2338,53 @@ export type AdminTournamentOverviewResponse = {
   recentAuditActivity: AdminTournamentAuditItem[];
   generatedAt: string;
 };
+
+/* --------------------------------------------------------------------------
+   RM-14 Rule Profile Dashboard Contracts
+   -------------------------------------------------------------------------- */
+export const ruleProfileSourceStatuses = [
+  "SOURCE_VERIFIED",
+  "LOCAL_TRIAL_ONLY",
+  "NEEDS_SOURCE"
+] as const;
+export type RuleProfileSourceStatus = (typeof ruleProfileSourceStatuses)[number];
+
+export const createRuleProfileSchema = z
+  .object({
+    profileId: z
+      .string()
+      .trim()
+      .min(3)
+      .max(80)
+      .regex(/^[A-Z0-9_.-]+$/, "Profile ID must use uppercase letters, numbers, _, ., or -"),
+    version: z.string().trim().min(1).max(32),
+    displayName: z.string().trim().min(2).max(160),
+    sourceStatus: z.enum(ruleProfileSourceStatuses),
+    sourceReference: z.string().trim().max(300).nullable().optional(),
+    periodCount: z.number().int().min(1).max(12),
+    periodSeconds: z.number().int().min(60).max(3600),
+    shotClockSeconds: z.number().int().min(5).max(120),
+    personalFoulLimit: z.number().int().min(1).max(99).nullable(),
+    needsSourceNotices: z.array(z.string().trim().min(1).max(300)).max(10).optional().default([]),
+    reason: z.string().trim().min(3, "Audit reason must be at least 3 characters").max(500)
+  })
+  .strict();
+
+export type CreateRuleProfileInput = z.infer<typeof createRuleProfileSchema>;
+
+export type RuleProfileSummary = {
+  profileId: string;
+  version: string;
+  displayName: string;
+  sourceStatus: RuleProfileSourceStatus;
+  sourceReference: string | null;
+  periodCount: number;
+  periodSeconds: number;
+  shotClockSeconds: number;
+  personalFoulLimit: number | null;
+  needsSourceNotices: string[];
+  inUseMatchCount: number;
+  immutable: boolean;
+  builtIn: boolean;
+  createdAt: string;
+};

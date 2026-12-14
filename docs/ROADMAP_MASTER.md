@@ -195,9 +195,13 @@ RM-13 = INTEGRATED
 RM-13-D1 = DISCOVERY COMPLETE (`docs/design/RM13_D1_ADMIN_TOURNAMENT_DASHBOARD_DISCOVERY.md`)
 RM-13-P1 = IMPLEMENTATION COMPLETE (Admin Tournament Overview API & Guarded Audited Status Transition API)
 RM-13-P2 = IMPLEMENTATION COMPLETE (Unified AdminTournamentDashboardPanel UI on `/admin/tournaments`)
-RM-14 = CURRENT
-RM-15 through RM-18 = PENDING
-Next safe step: RM-14-D1 - Audit & Dispute Investigation Dashboard discovery and contract/visual gap audit
+RM-14 = INTEGRATED
+RM-14-D1 = DISCOVERY COMPLETE (`docs/design/RM14_D1_RULE_PROFILE_DASHBOARD_DISCOVERY.md`)
+RM-14-P1 = IMPLEMENTATION COMPLETE (Source-Backed Versioned Rule Profile Registry & Immutability Guard API)
+RM-14-P2 = IMPLEMENTATION COMPLETE (Admin Rule Profile Dashboard UI `/admin/rule-profiles`)
+RM-15 = CURRENT
+RM-16 through RM-18 = PENDING
+Next safe step: RM-15-D1 - Audit Log Dashboard discovery and contract/visual gap audit
 ```
 
 ## 6. Straight-Line Diagram

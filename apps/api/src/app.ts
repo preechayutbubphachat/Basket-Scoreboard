@@ -19,6 +19,7 @@ import { registerMediaRoutes } from "./routes/mediaRoutes.js";
 import { registerOperatorRoutes } from "./routes/operatorRoutes.js";
 import { registerRm08RegistrationRoutes } from "./routes/rm08RegistrationRoutes.js";
 import { registerRosterRoutes } from "./routes/rosterRoutes.js";
+import { registerRuleProfileRoutes } from "./routes/ruleProfileRoutes.js";
 import { registerTournamentRoutes } from "./routes/tournamentRoutes.js";
 import { registerTournamentTeamAthleteRoutes } from "./routes/tournamentTeamAthleteRoutes.js";
 import { registerTeamAccountRoutes } from "./tournaments/teamAccounts.js";
@@ -68,6 +69,7 @@ export function buildApiApp(options: {
   registerMediaRoutes(app, auth);
   registerAthleteRoutes(app, pool, auth);
   registerRm08RegistrationRoutes(app, pool, auth);
+  registerRuleProfileRoutes(app, pool, auth);
   registerTournamentTeamManagementRoutes(app, pool, auth);
   registerTeamAccountRoutes(app, pool, auth);
   registerUserDashboardRoutes(app, pool, auth);

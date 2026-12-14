@@ -42,6 +42,7 @@ import { ClockWorkspace } from "./components/ClockWorkspace";
 import { LiveMatchShell } from "./components/LiveMatchShell";
 import { AdminCourtOperationsPage } from "./components/AdminCourtOperationsPage";
 import { AdminTournamentDashboardPanel } from "./components/AdminTournamentDashboardPanel";
+import { AdminRuleProfilesPage } from "./components/AdminRuleProfilesPage";
 import { PublicMatchSummaryPage } from "./components/PublicMatchSummaryPage";
 import { ArenaScoreShell } from "./components/ArenaScoreShell";
 import { ArenaScoreHomePage } from "./components/ArenaScoreHomePage";
@@ -369,6 +370,7 @@ type Route =
   | { name: "admin-team-display-profile"; teamId: string }
   | { name: "admin-match-display-theme"; matchId: string }
   | { name: "admin-courts" }
+  | { name: "admin-rule-profiles" }
   | { name: "admin-display-screens" }
   | { name: "admin-display-screen-new" }
   | { name: "admin-display-screen-detail"; screenId: string }
@@ -566,6 +568,7 @@ function parseRoute(pathname: string): Route {
   if (pathname === "/admin/matches") return { name: "admin-matches" };
   if (pathname === "/admin/tournaments") return { name: "admin-tournaments" };
   if (pathname === "/admin/courts") return { name: "admin-courts" };
+  if (pathname === "/admin/rule-profiles") return { name: "admin-rule-profiles" };
   if (pathname === "/admin/display-screens") return { name: "admin-display-screens" };
   if (pathname === "/admin/display-screens/new") return { name: "admin-display-screen-new" };
   if (pathname === "/operator/matches") return { name: "operator-matches" };
@@ -8162,6 +8165,12 @@ function RoutedApp({ route }: { route: Route }) {
         return (
           <ProtectedRoute requireAdmin>
             <AdminMatchDisplayThemePage matchId={route.matchId} />
+          </ProtectedRoute>
+        );
+      case "admin-rule-profiles":
+        return (
+          <ProtectedRoute requireAdmin>
+            <AdminRuleProfilesPage />
           </ProtectedRoute>
         );
       case "admin-courts":
