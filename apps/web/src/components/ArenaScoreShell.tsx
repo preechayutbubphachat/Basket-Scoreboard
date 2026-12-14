@@ -1,6 +1,9 @@
-import React, { createContext, useContext, useEffect, useId, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useState } from "react";
 import { useCurrentUser } from "../auth/AuthProvider";
+import { toggleCcThemeWithWipe } from "../lib/codeandchillMotion";
+import { AdminCommandPalette } from "./AdminCommandPalette";
 import "../styles/arenascore-original.css";
+import "../styles/arenascore-codeandchill.css";
 
 export type ArenaLang = "th" | "en";
 export type ArenaTheme = "dark" | "light";
@@ -182,24 +185,40 @@ function ArenaUiIcon({
   );
 }
 
+function getOptionalAuth() {
+  try {
+    return useCurrentUser();
+  } catch {
+    return {
+      currentUser: null,
+      logout: async () => undefined
+    };
+  }
+}
+
 export function ArenaScoreShell({
   pathname,
   title,
   contentMode = "wide",
+  adminMode = false,
+  onNavigate,
   children
 }: {
   pathname: string;
   title?: string;
   contentMode?: "wide" | "normal";
+  adminMode?: boolean;
+  onNavigate?: (href: string) => void;
   children: React.ReactNode;
 }) {
-  const { currentUser, logout } = useCurrentUser();
+  const { currentUser, logout } = getOptionalAuth();
   const [lang, setLangState] = useState<ArenaLang>(readStoredLang);
   const [theme, setThemeState] = useState<ArenaTheme>(readStoredTheme);
   const [rail, setRail] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const headingId = useId();
 
   const t = (th: string, en: string) => (lang === "th" ? th : en);
@@ -213,8 +232,9 @@ export function ArenaScoreShell({
     }
   };
 
-  const setTheme = (next: ArenaTheme) => {
+  const setTheme = (next: ArenaTheme, event?: { clientX: number; clientY: number }) => {
     setThemeState(next);
+    toggleCcThemeWithWipe(next, event);
     applyDocumentTheme(next);
     try {
       window.localStorage.setItem("arenascore_theme", next);
@@ -224,6 +244,19 @@ export function ArenaScoreShell({
   };
 
   const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
+
+  const handleNavigate = useCallback(
+    (href: string) => {
+      if (onNavigate) {
+        onNavigate(href);
+        return;
+      }
+      if (typeof window !== "undefined") {
+        window.location.assign(href);
+      }
+    },
+    [onNavigate]
+  );
 
   useEffect(() => {
     applyDocumentTheme(theme);
@@ -244,10 +277,37 @@ export function ArenaScoreShell({
 
   const roles = [currentUser?.role, ...(currentUser?.roles ?? [])].filter(Boolean);
   const isAdmin = roles.some((role) => role === "ADMIN" || role === "SUPER_ADMIN");
+  const isAdminSurface = Boolean(adminMode) || pathname.startsWith("/admin");
+  const showAdminTools = isAdminSurface || isAdmin;
   const isOperator =
     isAdmin ||
     roles.some((role) => role === "SCORER" || role === "REFEREE") ||
     Boolean(currentUser?.assignedMatchIds?.length);
+
+  useEffect(() => {
+    if (!showAdminTools || typeof window === "undefined") {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAdminTools]);
+
+  const adminSubNavItems = useMemo(
+    () => [
+      { key: "overview", href: "/admin", label: t("ภาพรวม", "Overview") },
+      { key: "tournaments", href: "/admin/tournaments", label: t("ทัวร์นาเมนต์", "Tournaments") },
+      { key: "courts", href: "/admin/courts", label: t("สนามแข่ง", "Courts") },
+      { key: "rule-profiles", href: "/admin/rule-profiles", label: t("โปรไฟล์กติกา", "Rule Profiles") },
+      { key: "audit-logs", href: "/admin/audit-logs", label: t("บันทึกตรวจสอบ", "Audit Logs") }
+    ],
+    [lang]
+  );
 
   const topNavItems = useMemo(() => {
     const items: Array<{ key: string; label: string; href: string }> = [
@@ -351,7 +411,17 @@ export function ArenaScoreShell({
               ? t("โปรไฟล์และสถิติส่วนตัว", "My Profile & Stats")
               : pathname.startsWith("/finance")
                 ? t("การเงินและบัญชีทัวร์นาเมนต์", "Finance & Ledger")
-                : "");
+                : pathname === "/admin"
+                  ? t("ศูนย์จัดการระบบ", "Admin Overview")
+                  : pathname.startsWith("/admin/tournaments")
+                    ? t("จัดการทัวร์นาเมนต์", "Admin Tournaments")
+                    : pathname.startsWith("/admin/courts")
+                      ? t("จัดการสนามแข่งขัน", "Court Operations")
+                      : pathname.startsWith("/admin/rule-profiles")
+                        ? t("โปรไฟล์กติกาการแข่งขัน", "Rule Profiles")
+                        : pathname.startsWith("/admin/audit-logs")
+                          ? t("บันทึกตรวจสอบระบบ", "Global Audit Logs")
+                          : "");
 
   return (
     <ArenaUiContext.Provider value={{ lang, setLang, theme, toggleTheme }}>
@@ -426,7 +496,7 @@ export function ArenaScoreShell({
                 aria-pressed={theme === "dark"}
                 aria-label={t("โหมดกลางคืน", "Night mode")}
                 title={t("โหมดกลางคืน", "Night mode")}
-                onClick={() => setTheme("dark")}
+                onClick={(event) => setTheme("dark", { clientX: event.clientX, clientY: event.clientY })}
               >
                 <svg
                   width="17"
@@ -448,7 +518,7 @@ export function ArenaScoreShell({
                 aria-pressed={theme === "light"}
                 aria-label={t("โหมดกลางวัน", "Daylight mode")}
                 title={t("โหมดกลางวัน", "Daylight mode")}
-                onClick={() => setTheme("light")}
+                onClick={(event) => setTheme("light", { clientX: event.clientX, clientY: event.clientY })}
               >
                 <svg
                   width="17"
@@ -596,6 +666,18 @@ export function ArenaScoreShell({
                 </button>
               </div>
 
+              {showAdminTools ? (
+                <button
+                  type="button"
+                  className="cc-cmd-trigger"
+                  aria-label={t("เปิดแถบคำสั่งแอดมิน", "Open command palette")}
+                  onClick={() => setPaletteOpen(true)}
+                >
+                  <span>{t("คำสั่งด่วน", "Quick Jump")}</span>
+                  <kbd className="cc-kbd">Ctrl+K</kbd>
+                </button>
+              ) : null}
+
               <div className="af-lang" role="group" aria-label={t("ภาษา", "Language")}>
                 <button type="button" aria-pressed={lang === "th"} onClick={() => setLang("th")}>
                   TH
@@ -628,6 +710,34 @@ export function ArenaScoreShell({
             <div className="af-pagehead">
               <h1 id={headingId}>{resolvedTitle}</h1>
             </div>
+          ) : null}
+
+          {isAdminSurface ? (
+            <nav className="cc-admin-subnav" aria-label={t("เมนูจัดการระบบ", "Admin workspace sections")}>
+              {adminSubNavItems.map((item) => {
+                const active =
+                  item.href === "/admin"
+                    ? pathname === "/admin"
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return (
+                  <a
+                    key={item.key}
+                    href={item.href}
+                    className={`cc-admin-subnav__link${active ? " is-active" : ""}`}
+                    aria-current={active ? "page" : undefined}
+                    onClick={(event) => {
+                      if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+                        return;
+                      }
+                      event.preventDefault();
+                      handleNavigate(item.href);
+                    }}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </nav>
           ) : null}
 
           <div className="af-body">
@@ -663,6 +773,14 @@ export function ArenaScoreShell({
             <span className="af-bottom-label">{t("เมนู", "Menu")}</span>
           </button>
         </nav>
+        {showAdminTools ? (
+          <AdminCommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            onNavigate={handleNavigate}
+            theme={theme}
+          />
+        ) : null}
       </div>
     </ArenaUiContext.Provider>
   );

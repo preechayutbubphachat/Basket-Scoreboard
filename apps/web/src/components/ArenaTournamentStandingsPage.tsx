@@ -358,7 +358,7 @@ export function ArenaTournamentStandingsPage({
           </div>
         ) : (
           <div className="table-scroll">
-            <table>
+            <table className="cc-table-stack">
               <thead>
                 <tr>
                   <th>#</th>
@@ -375,31 +375,46 @@ export function ArenaTournamentStandingsPage({
                 </tr>
               </thead>
               <tbody>
-                {standings.rows.map((row, idx) => (
-                  <tr key={row.teamId}>
-                    <td><strong>{row.rank ?? idx + 1}</strong></td>
-                    <td><strong>{row.teamName}</strong></td>
-                    <td>{row.played}</td>
-                    <td>{row.wins}</td>
-                    <td>{row.losses}</td>
-                    <td>{formatStandingsWinPct(row)}</td>
-                    <td>{row.pointsFor}</td>
-                    <td>{row.pointsAgainst}</td>
-                    <td>{row.pointDifferential > 0 ? `+${row.pointDifferential}` : row.pointDifferential}</td>
-                    <td>
-                      {row.recentForm && row.recentForm.length > 0
-                        ? row.recentForm.join("-")
-                        : "—"}
-                    </td>
-                    <td>
-                      {row.tieStatus === "TIE_UNRESOLVED" ? (
-                        <span className="finora-live-badge">{t("รอตัดสินแต้มเท่า", "TIE_UNRESOLVED")}</span>
-                      ) : (
-                        <span className="finora-kpi-sub">{t("ปกติ", "CLEAR")}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {standings.rows.map((row, idx) => {
+                  const winPctRatio =
+                    typeof row.winPct === "number" && Number.isFinite(row.winPct)
+                      ? Math.max(0, Math.min(100, row.winPct * 100))
+                      : row.played > 0
+                        ? Math.max(0, Math.min(100, (row.wins / row.played) * 100))
+                        : 0;
+                  return (
+                    <tr key={row.teamId}>
+                      <td data-label="#"><strong>{row.rank ?? idx + 1}</strong></td>
+                      <td data-label={t("ทีม", "Team")}><strong>{row.teamName}</strong></td>
+                      <td data-label={t("แข่ง", "P")}>{row.played}</td>
+                      <td data-label={t("ชนะ", "W")}>{row.wins}</td>
+                      <td data-label={t("แพ้", "L")}>{row.losses}</td>
+                      <td data-label={t("ชนะ%", "Win%")}>
+                        <div className="cc-meter">
+                          <div className="cc-meter__track" aria-hidden="true">
+                            <span className="cc-meter__fill" style={{ width: `${winPctRatio.toFixed(1)}%` }} />
+                          </div>
+                          <span>{formatStandingsWinPct(row)}</span>
+                        </div>
+                      </td>
+                      <td data-label={t("ได้", "PF")}>{row.pointsFor}</td>
+                      <td data-label={t("เสีย", "PA")}>{row.pointsAgainst}</td>
+                      <td data-label={t("ผลต่าง", "+/-")}>{row.pointDifferential > 0 ? `+${row.pointDifferential}` : row.pointDifferential}</td>
+                      <td data-label={t("ฟอร์ม", "Form")}>
+                        {row.recentForm && row.recentForm.length > 0
+                          ? row.recentForm.join("-")
+                          : "—"}
+                      </td>
+                      <td data-label={t("สถานะ", "Status")}>
+                        {row.tieStatus === "TIE_UNRESOLVED" ? (
+                          <span className="finora-live-badge">{t("รอตัดสินแต้มเท่า", "TIE_UNRESOLVED")}</span>
+                        ) : (
+                          <span className="finora-kpi-sub">{t("ปกติ", "CLEAR")}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

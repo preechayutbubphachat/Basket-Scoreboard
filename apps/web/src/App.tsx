@@ -44,7 +44,6 @@ import { AdminCourtOperationsPage } from "./components/AdminCourtOperationsPage"
 import { AdminTournamentDashboardPanel } from "./components/AdminTournamentDashboardPanel";
 import { AdminRuleProfilesPage } from "./components/AdminRuleProfilesPage";
 import { AdminGlobalAuditLogPage } from "./components/AdminGlobalAuditLogPage";
-import { AdminWorkspaceShell } from "./components/AdminWorkspaceShell";
 import { PublicMatchSummaryPage } from "./components/PublicMatchSummaryPage";
 import { ArenaScoreShell } from "./components/ArenaScoreShell";
 import { ArenaScoreHomePage } from "./components/ArenaScoreHomePage";
@@ -8377,14 +8376,15 @@ function RoutedApp({ route }: { route: Route }) {
     route.name === "admin-audit-logs"
   ) {
     return (
-      <AdminWorkspaceShell
+      <ArenaScoreShell
         pathname={window.location.pathname}
+        adminMode
         onNavigate={(href) => {
           navigate(href);
         }}
       >
-        {content}
-      </AdminWorkspaceShell>
+        <div className="finora-home-stage cc-admin-stage">{content}</div>
+      </ArenaScoreShell>
     );
   }
 

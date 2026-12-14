@@ -1,0 +1,660 @@
+/* ==========================================================================
+   ArenaScore × CodeAndChill Unified Enhancement Layer
+   Additive upgrades styled natively in ArenaScore's dark-glass emerald
+   (#10b981 / #06b6d4) and day-mode palette.
+   ========================================================================== */
+
+:root {
+  --cc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cc-emerald: #10b981;
+  --cc-emerald-soft: rgba(16, 185, 129, 0.16);
+  --cc-emerald-rim: rgba(16, 185, 129, 0.36);
+  --cc-cyan: #06b6d4;
+  --cc-cyan-soft: rgba(6, 182, 212, 0.16);
+  --cc-glass: rgba(10, 17, 28, 0.78);
+  --cc-glass-2: rgba(17, 27, 44, 0.86);
+  --cc-glass-hi: rgba(255, 255, 255, 0.08);
+  --cc-rim: rgba(148, 163, 184, 0.22);
+  --cc-rim-strong: rgba(16, 185, 129, 0.42);
+  --cc-ink: #f8fafc;
+  --cc-ink-2: #cbd5e1;
+  --cc-muted: #94a3b8;
+  --cc-scrim: rgba(2, 6, 23, 0.72);
+  --cc-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.72);
+  --cc-shadow-lg: 0 28px 72px -22px rgba(0, 0, 0, 0.88);
+  --cc-good: #34d399;
+  --cc-good-soft: rgba(16, 185, 129, 0.16);
+  --cc-warn: #fbbf24;
+  --cc-warn-soft: rgba(245, 158, 11, 0.16);
+  --cc-bad: #f87171;
+  --cc-bad-soft: rgba(239, 68, 68, 0.16);
+  --cc-info: #22d3ee;
+  --cc-info-soft: rgba(6, 182, 212, 0.16);
+}
+
+/* Day / Light Mode Overrides (matches ArenaScoreShell html[data-theme="light"] / html.light) */
+html[data-theme="light"],
+html.light,
+[data-cc-theme="light"] {
+  --cc-emerald: #059669;
+  --cc-emerald-soft: rgba(5, 150, 105, 0.12);
+  --cc-emerald-rim: rgba(5, 150, 105, 0.34);
+  --cc-cyan: #0891b2;
+  --cc-cyan-soft: rgba(8, 145, 178, 0.12);
+  --cc-glass: rgba(255, 255, 255, 0.88);
+  --cc-glass-2: rgba(241, 245, 249, 0.94);
+  --cc-glass-hi: rgba(255, 255, 255, 0.85);
+  --cc-rim: rgba(15, 23, 42, 0.12);
+  --cc-rim-strong: rgba(5, 150, 105, 0.38);
+  --cc-ink: #0f172a;
+  --cc-ink-2: #334155;
+  --cc-muted: #64748b;
+  --cc-scrim: rgba(15, 23, 42, 0.42);
+  --cc-shadow: 0 10px 28px -18px rgba(15, 23, 42, 0.22);
+  --cc-shadow-lg: 0 28px 64px -24px rgba(15, 23, 42, 0.32);
+  --cc-good: #047857;
+  --cc-good-soft: rgba(5, 150, 105, 0.12);
+  --cc-warn: #b45309;
+  --cc-warn-soft: rgba(217, 119, 6, 0.14);
+  --cc-bad: #b91c1c;
+  --cc-bad-soft: rgba(220, 38, 38, 0.12);
+  --cc-info: #0e7490;
+  --cc-info-soft: rgba(8, 145, 178, 0.12);
+}
+
+/* Circular View Transition Theme Wipe */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* --- Global Tabular Numerals for KPIs & Numeric Tables --- */
+.finora-kpi-value,
+.cc-table-stack,
+.cc-table-stack td,
+.cc-table-stack th,
+.cc-num,
+.cc-admin-stage td,
+.cc-admin-stage .kpi-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Liquid-Stretch Segmented Control Motion --- */
+.finora-segment-track {
+  transition:
+    background-color 0.28s var(--cc-ease),
+    border-color 0.28s var(--cc-ease),
+    box-shadow 0.28s var(--cc-ease);
+}
+
+.motion-segment-thumb {
+  transition:
+    transform 0.44s var(--cc-ease),
+    width 0.36s var(--cc-ease),
+    left 0.44s var(--cc-ease),
+    clip-path 0.44s var(--cc-ease),
+    background-color 0.28s var(--cc-ease) !important;
+  will-change: transform, width;
+}
+
+/* --- Fine-Pointer Card Hover Lift ([data-lift]) --- */
+[data-lift] {
+  transition:
+    transform 0.42s var(--cc-ease),
+    box-shadow 0.42s var(--cc-ease),
+    border-color 0.3s var(--cc-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-lift]:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      inset 0 1px 0 var(--cc-glass-hi),
+      0 0 0 1px var(--cc-emerald-rim),
+      var(--cc-shadow);
+  }
+}
+
+/* --- Status Pills (.cc-pill) --- */
+.cc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--cc-glass-2);
+  color: var(--cc-ink-2);
+  box-shadow: inset 0 0 0 1px var(--cc-rim);
+}
+
+.cc-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.cc-pill--plain::before {
+  display: none;
+}
+
+.cc-pill--good {
+  background: var(--cc-good-soft);
+  color: var(--cc-good);
+  box-shadow: inset 0 0 0 1px var(--cc-emerald-rim);
+}
+
+.cc-pill--warn {
+  background: var(--cc-warn-soft);
+  color: var(--cc-warn);
+}
+
+.cc-pill--bad {
+  background: var(--cc-bad-soft);
+  color: var(--cc-bad);
+}
+
+.cc-pill--info {
+  background: var(--cc-info-soft);
+  color: var(--cc-info);
+}
+
+.cc-pill--accent {
+  background: linear-gradient(135deg, var(--cc-emerald-soft), var(--cc-cyan-soft));
+  color: var(--cc-emerald);
+  box-shadow: inset 0 0 0 1px var(--cc-emerald-rim);
+}
+
+/* --- Inline Progress Meter (.cc-meter) --- */
+.cc-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 88px;
+  vertical-align: middle;
+}
+
+.cc-meter__value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  min-width: 48px;
+  text-align: right;
+}
+
+.cc-meter__track {
+  position: relative;
+  flex: 1 1 56px;
+  min-width: 48px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.cc-meter__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cc-emerald), var(--cc-cyan));
+  transform-origin: left center;
+  transition: width 0.55s var(--cc-ease), transform 0.55s var(--cc-ease);
+}
+
+.cc-meter__fill--warn {
+  background: var(--cc-warn);
+}
+
+.cc-meter__fill--bad {
+  background: var(--cc-bad);
+}
+
+/* --- Responsive Stacked Data Table (.cc-table-stack) --- */
+.cc-table-stack {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cc-table-stack th,
+.cc-table-stack td {
+  transition: background-color 0.2s var(--cc-ease);
+}
+
+@media (max-width: 760px) {
+  .cc-table-stack thead {
+    display: none;
+  }
+
+  .cc-table-stack,
+  .cc-table-stack tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .cc-table-stack tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .cc-table-stack tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: var(--cc-glass);
+    box-shadow: inset 0 1px 0 var(--cc-glass-hi), inset 0 0 0 1px var(--cc-rim);
+  }
+
+  .cc-table-stack td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 0 !important;
+    border: 0 !important;
+    min-width: 0;
+    text-align: left !important;
+    white-space: normal;
+  }
+
+  .cc-table-stack td[data-label]::before {
+    content: attr(data-label);
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cc-muted);
+  }
+
+  .cc-table-stack td:first-child,
+  .cc-table-stack td:nth-child(2) {
+    grid-column: span 1;
+  }
+
+  .cc-table-stack .cc-meter {
+    width: 100%;
+  }
+}
+
+/* --- Admin Sub-Nav Strip & Ctrl+K Trigger inside ArenaScoreShell --- */
+.cc-admin-subnav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 auto 14px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--cc-glass);
+  backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: inset 0 1px 0 var(--cc-glass-hi), inset 0 0 0 1px var(--cc-rim), var(--cc-shadow);
+}
+
+.cc-admin-subnav__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cc-admin-subnav__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cc-ink-2);
+  text-decoration: none;
+  transition: background-color 0.2s var(--cc-ease), color 0.2s var(--cc-ease), box-shadow 0.2s var(--cc-ease);
+}
+
+.cc-admin-subnav__link:hover {
+  background: var(--cc-glass-2);
+  color: var(--cc-ink);
+}
+
+.cc-admin-subnav__link[aria-current="page"],
+.cc-admin-subnav__link.is-active {
+  background: linear-gradient(135deg, var(--cc-emerald-soft), var(--cc-cyan-soft));
+  color: var(--cc-emerald);
+  box-shadow: inset 0 0 0 1px var(--cc-emerald-rim);
+}
+
+.cc-cmd-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-glass-2);
+  color: var(--cc-ink-2);
+  box-shadow: inset 0 0 0 1px var(--cc-rim);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s var(--cc-ease), color 0.2s var(--cc-ease), box-shadow 0.2s var(--cc-ease);
+}
+
+.cc-cmd-trigger:hover {
+  color: var(--cc-ink);
+  box-shadow: inset 0 0 0 1px var(--cc-emerald-rim);
+}
+
+.cc-cmd-trigger:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--cc-emerald), 0 0 0 4px var(--cc-emerald-soft);
+}
+
+/* --- Unified Admin Stage (.cc-admin-stage) inside ArenaScoreShell --- */
+.cc-admin-stage {
+  display: grid;
+  gap: 16px;
+  color: var(--cc-ink);
+}
+
+.cc-admin-stage .ui-panel,
+.cc-admin-stage .cc-card {
+  background: var(--cc-glass);
+  color: var(--cc-ink);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 var(--cc-glass-hi), inset 0 0 0 1px var(--cc-rim), var(--cc-shadow);
+}
+
+.cc-admin-stage input:not([type="checkbox"]):not([type="radio"]),
+.cc-admin-stage select,
+.cc-admin-stage textarea {
+  background: var(--cc-glass-2);
+  color: var(--cc-ink);
+  border: 1px solid var(--cc-rim);
+  border-radius: 10px;
+  transition: border-color 0.2s var(--cc-ease), box-shadow 0.2s var(--cc-ease);
+}
+
+.cc-admin-stage input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+.cc-admin-stage select:focus-visible,
+.cc-admin-stage textarea:focus-visible {
+  outline: none;
+  border-color: var(--cc-emerald);
+  box-shadow: 0 0 0 3px var(--cc-emerald-soft);
+}
+
+.cc-admin-stage table {
+  border-collapse: collapse;
+}
+
+.cc-admin-stage th {
+  color: var(--cc-muted);
+  border-bottom: 1px solid var(--cc-rim);
+}
+
+.cc-admin-stage td {
+  border-bottom: 1px solid var(--cc-rim);
+}
+
+/* --- Command Palette (.cc-finder) in ArenaScore Dark-Glass Emerald --- */
+.cc-finder-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: var(--cc-scrim);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 24px;
+}
+
+.cc-finder {
+  position: relative;
+  z-index: 141;
+  width: min(620px, 100%);
+  border-radius: 20px;
+  background: var(--cc-glass);
+  backdrop-filter: blur(24px) saturate(1.35);
+  color: var(--cc-ink);
+  box-shadow:
+    inset 0 1px 0 var(--cc-glass-hi),
+    inset 0 0 0 1px var(--cc-rim-strong),
+    var(--cc-shadow-lg);
+  overflow: hidden;
+  animation: cc-finder-in 0.24s var(--cc-ease) both;
+}
+
+@keyframes cc-finder-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cc-finder-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--cc-rim);
+  color: var(--cc-emerald);
+}
+
+.cc-finder-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--cc-ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  outline: none;
+}
+
+.cc-finder-input::placeholder {
+  color: var(--cc-muted);
+}
+
+.cc-finder-list {
+  max-height: min(380px, 56dvh);
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.cc-finder-group {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--cc-muted);
+  padding: 8px 10px 4px;
+}
+
+.cc-finder-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--cc-ink);
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.16s var(--cc-ease), box-shadow 0.16s var(--cc-ease);
+}
+
+.cc-finder-item:hover,
+.cc-finder-item[aria-selected="true"] {
+  background: var(--cc-glass-2);
+}
+
+.cc-finder-item[aria-selected="true"] {
+  box-shadow: inset 0 0 0 1px var(--cc-emerald-rim);
+}
+
+.cc-finder-item-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cc-finder-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--cc-emerald-soft), var(--cc-cyan-soft));
+  color: var(--cc-emerald);
+  box-shadow: inset 0 0 0 1px var(--cc-emerald-rim);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cc-cell-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cc-cell-text b {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cc-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-cell-text small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cc-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-finder-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--cc-rim);
+  font-size: 12px;
+  color: var(--cc-muted);
+}
+
+.cc-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--cc-glass-2);
+  color: var(--cc-muted);
+  box-shadow: inset 0 0 0 1px var(--cc-rim);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.cc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 36px 20px;
+  gap: 8px;
+}
+
+.cc-empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--cc-emerald-soft);
+  color: var(--cc-emerald);
+  display: grid;
+  place-items: center;
+}
+
+.cc-empty-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cc-ink);
+}
+
+.cc-empty-copy {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--cc-muted);
+  max-width: 36ch;
+}
+
+/* Mobile glass performance fallback */
+@media (max-width: 760px) {
+  .cc-admin-subnav,
+  .cc-finder {
+    backdrop-filter: none;
+  }
+}
+
+/* --- Reduced Motion & Calm Motion Zero-Animation Gate --- */
+@media (prefers-reduced-motion: reduce) {
+  .motion-segment-thumb,
+  .finora-segment-track,
+  [data-lift],
+  .cc-meter__fill,
+  .cc-finder,
+  .cc-finder-item,
+  .cc-admin-subnav__link,
+  .cc-cmd-trigger {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  [data-lift]:hover {
+    transform: none !important;
+  }
+}
+
+[data-cc-motion="calm"] .motion-segment-thumb,
+[data-cc-motion="calm"] .finora-segment-track,
+[data-cc-motion="calm"] [data-lift],
+[data-cc-motion="calm"] .cc-meter__fill,
+[data-cc-motion="calm"] .cc-finder,
+[data-cc-motion="calm"] .cc-finder-item,
+[data-cc-motion="calm"] .cc-admin-subnav__link,
+[data-cc-motion="calm"] .cc-cmd-trigger {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+
+[data-cc-motion="calm"] [data-lift]:hover {
+  transform: none !important;
+}
