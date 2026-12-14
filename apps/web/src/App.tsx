@@ -8368,38 +8368,36 @@ function RoutedApp({ route }: { route: Route }) {
     return <StatusPanel title="Foul recovery locked" message="Stored foul recovery belongs to a different or expired authenticated session and is being cleared." />;
   }
 
-  if (
-    route.name === "admin" ||
-    route.name === "admin-tournaments" ||
-    route.name === "admin-courts" ||
-    route.name === "admin-rule-profiles" ||
-    route.name === "admin-audit-logs"
-  ) {
-    return (
-      <ArenaScoreShell
-        pathname={window.location.pathname}
-        adminMode
-        onNavigate={(href) => {
-          navigate(href);
-        }}
-      >
-        <div className="finora-home-stage cc-admin-stage">{content}</div>
-      </ArenaScoreShell>
-    );
-  }
-
-  if (
+  const isChromeless =
     route.name === "operator-score" ||
     route.name === "operator-fouls" ||
     route.name === "operator-clock" ||
     route.name === "operator-timeouts" ||
     route.name === "public-scoreboard-display" ||
-    route.name === "public-display-scene"
-  ) {
+    route.name === "public-display-scene";
+
+  if (isChromeless) {
     return content;
   }
 
-  return <ArenaScoreShell pathname={window.location.pathname}>{content}</ArenaScoreShell>;
+  const isAdminStageRoute =
+    route.name === "admin" ||
+    route.name === "admin-tournaments" ||
+    route.name === "admin-courts" ||
+    route.name === "admin-rule-profiles" ||
+    route.name === "admin-audit-logs";
+
+  return (
+    <ArenaScoreShell
+      pathname={window.location.pathname}
+      adminMode={isAdminStageRoute}
+      onNavigate={(href) => {
+        navigate(href);
+      }}
+    >
+      {isAdminStageRoute ? <div className="finora-home-stage cc-admin-stage">{content}</div> : content}
+    </ArenaScoreShell>
+  );
 }
 
 export default function App() {

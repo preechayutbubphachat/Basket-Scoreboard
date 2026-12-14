@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useCurrentUser } from "../auth/AuthProvider";
 import { getDefaultApiBaseUrl } from "../lib/apiClient";
+import { fetchPublicJsonCached } from "../lib/publicApiCache";
 import {
   ArenaHexBadge,
   ArenaIconBolt,
@@ -133,46 +134,35 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
     async function loadHubData() {
       setLoading(true);
       try {
-        const [tRes, sRes, dRes] = await Promise.all([
-          fetch(`${base}/public/tournaments`).catch(() => null),
-          fetch(`${base}/sponsors`).catch(() => null),
-          fetch(`${base}/donations`).catch(() => null)
+        const [tJson, sJson, dJson] = await Promise.all([
+          fetchPublicJsonCached<{ data?: { tournaments?: PublicTournament[] } }>(`${base}/public/tournaments`, 15_000),
+          fetchPublicJsonCached<{ data?: { sponsors?: SponsorItem[] } }>(`${base}/sponsors`, 30_000),
+          fetchPublicJsonCached<{ data?: { donations?: DonationItem[] } }>(`${base}/donations`, 30_000)
         ]);
 
-        let loadedTournaments: PublicTournament[] = [];
-        if (tRes?.ok) {
-          const json = (await tRes.json()) as { data?: { tournaments?: PublicTournament[] } };
-          loadedTournaments = json.data?.tournaments ?? [];
+        const loadedTournaments: PublicTournament[] = tJson?.data?.tournaments ?? [];
+
+        if (sJson?.data?.sponsors && !cancelled) {
+          setSponsors(sJson.data.sponsors);
         }
 
-        if (sRes?.ok) {
-          const json = (await sRes.json()) as { data?: { sponsors?: SponsorItem[] } };
-          if (!cancelled) setSponsors(json.data?.sponsors ?? []);
-        }
-
-        if (dRes?.ok) {
-          const json = (await dRes.json()) as { data?: { donations?: DonationItem[] } };
-          if (!cancelled) setDonations(json.data?.donations ?? []);
+        if (dJson?.data?.donations && !cancelled) {
+          setDonations(dJson.data.donations);
         }
 
         if (!cancelled) setTournaments(loadedTournaments);
 
         const scheduleResults = await Promise.all(
           loadedTournaments.slice(0, 8).map(async (item) => {
-            try {
-              const r = await fetch(
-                `${base}/public/tournaments/${encodeURIComponent(item.tournamentId)}/schedule`
-              );
-              if (!r.ok) return [] as PublicScheduleMatch[];
-              const json = (await r.json()) as { data?: { matches?: PublicScheduleMatch[] } };
-              return (json.data?.matches ?? []).map((m) => ({
-                ...m,
-                tournamentId: item.tournamentId,
-                tournamentName: item.name
-              }));
-            } catch {
-              return [] as PublicScheduleMatch[];
-            }
+            const json = await fetchPublicJsonCached<{ data?: { matches?: PublicScheduleMatch[] } }>(
+              `${base}/public/tournaments/${encodeURIComponent(item.tournamentId)}/schedule`,
+              10_000
+            );
+            return (json?.data?.matches ?? []).map((m) => ({
+              ...m,
+              tournamentId: item.tournamentId,
+              tournamentName: item.name
+            }));
           })
         );
 

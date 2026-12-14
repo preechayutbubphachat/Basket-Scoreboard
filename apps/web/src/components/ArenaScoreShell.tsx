@@ -52,6 +52,17 @@ function readStoredTheme(): ArenaTheme {
   }
 }
 
+function readStoredRail(): boolean {
+  try {
+    const raw = window.localStorage.getItem("arenascore_rail_collapsed");
+    if (raw === "false") return false;
+    if (raw === "true") return true;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 function applyDocumentTheme(theme: ArenaTheme) {
   if (typeof document === "undefined" || !document.documentElement) return;
   const el = document.documentElement;
@@ -207,8 +218,34 @@ export function ArenaScoreShell({
   const { currentUser, logout } = getOptionalAuth();
   const [lang, setLangState] = useState<ArenaLang>(readStoredLang);
   const [theme, setThemeState] = useState<ArenaTheme>(readStoredTheme);
-  const [rail, setRail] = useState(true);
+  const [rail, setRailState] = useState<boolean>(readStoredRail);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const toggleRail = useCallback(() => {
+    setRailState((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("arenascore_rail_collapsed", String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const onRailKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        toggleRail();
+      }
+    };
+    window.addEventListener("keydown", onRailKeyDown);
+    return () => window.removeEventListener("keydown", onRailKeyDown);
+  }, [toggleRail]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -240,6 +277,8 @@ export function ArenaScoreShell({
 
   const handleNavigate = useCallback(
     (href: string) => {
+      setDrawerOpen(false);
+      setSearchOpen(false);
       if (onNavigate) {
         onNavigate(href);
         return;
@@ -249,6 +288,17 @@ export function ArenaScoreShell({
       }
     },
     [onNavigate]
+  );
+
+  const handleLinkClick = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+      if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+        return;
+      }
+      event.preventDefault();
+      handleNavigate(href);
+    },
+    [handleNavigate, onNavigate]
   );
 
   useEffect(() => {
@@ -265,7 +315,7 @@ export function ArenaScoreShell({
     event.preventDefault();
     const q = searchQuery.trim();
     setSearchOpen(false);
-    window.location.assign(q ? `/public/tournaments?q=${encodeURIComponent(q)}` : "/public/tournaments");
+    handleNavigate(q ? `/public/tournaments?q=${encodeURIComponent(q)}` : "/public/tournaments");
   }
 
   const roles = [currentUser?.role, ...(currentUser?.roles ?? [])].filter(Boolean);
@@ -362,21 +412,58 @@ export function ArenaScoreShell({
         active: pathname.startsWith("/profile")
       });
     }
-    if (isAdmin) {
-      items.push({
-        key: "finance",
-        label: t("การเงิน", "Finance"),
-        href: "/finance",
-        icon: "finance",
-        active: pathname.startsWith("/finance")
-      });
-      items.push({
-        key: "admin",
-        label: t("แอดมิน", "Admin"),
-        href: "/admin",
-        icon: "shield",
-        active: pathname.startsWith("/admin")
-      });
+    if (isAdmin || isAdminSurface) {
+      items.push(
+        {
+          key: "finance",
+          label: t("การเงิน", "Finance"),
+          href: "/finance",
+          icon: "finance",
+          active: pathname.startsWith("/finance")
+        },
+        {
+          key: "admin",
+          label: t("ศูนย์แอดมิน", "Admin"),
+          href: "/admin",
+          icon: "shield",
+          active: pathname === "/admin"
+        },
+        {
+          key: "admin-tournaments",
+          label: t("จัดการทัวร์นาเมนต์", "Admin Tournaments"),
+          href: "/admin/tournaments",
+          icon: "trophy",
+          active: pathname.startsWith("/admin/tournaments")
+        },
+        {
+          key: "admin-courts",
+          label: t("สนามแข่งขัน", "Courts"),
+          href: "/admin/courts",
+          icon: "operator",
+          active: pathname.startsWith("/admin/courts")
+        },
+        {
+          key: "admin-rule-profiles",
+          label: t("โปรไฟล์กติกา", "Rule Profiles"),
+          href: "/admin/rule-profiles",
+          icon: "shield",
+          active: pathname.startsWith("/admin/rule-profiles")
+        },
+        {
+          key: "admin-audit-logs",
+          label: t("บันทึกตรวจสอบ", "Audit Logs"),
+          href: "/admin/audit-logs",
+          icon: "standings",
+          active: pathname.startsWith("/admin/audit-logs")
+        },
+        {
+          key: "admin-display-screens",
+          label: t("จอแสดงผล", "Display Screens"),
+          href: "/admin/display-screens",
+          icon: "operator",
+          active: pathname.startsWith("/admin/display-screens")
+        }
+      );
     }
     if (isOperator) {
       items.push({
@@ -388,7 +475,7 @@ export function ArenaScoreShell({
       });
     }
     return items;
-  }, [pathname, lang, currentUser, isAdmin, isOperator]);
+  }, [pathname, lang, currentUser, isAdmin, isAdminSurface, isOperator]);
 
   const resolvedTitle =
     title ??
@@ -426,7 +513,7 @@ export function ArenaScoreShell({
 
         <aside className={`af-sidebar${drawerOpen ? " is-open" : ""}`} aria-label={t("เมนูหลัก", "Main menu")}>
           <div className="af-sidebar-top">
-            <a className="af-brand" href="/">
+            <a className="af-brand" href="/" onClick={(event) => handleLinkClick(event, "/")}>
               <span className="af-brand-mark" aria-hidden="true">
                 <ArenaIconBasketball size={18} />
               </span>
@@ -439,10 +526,10 @@ export function ArenaScoreShell({
               className="af-icon-btn af-rail-toggle"
               aria-pressed={!rail}
               aria-expanded={!rail}
-              aria-label={rail ? t("ขยายเมนูด้านข้าง", "Expand sidebar") : t("ย่อเมนูด้านข้าง", "Collapse sidebar")}
-              data-tip={rail ? t("ขยายเมนู", "Expand") : t("ย่อเมนู", "Collapse")}
-              title={rail ? t("ขยายเมนู", "Expand") : t("ย่อเมนู", "Collapse")}
-              onClick={() => setRail((prev) => !prev)}
+              aria-label={rail ? t("ขยายเมนูด้านข้าง (⌘B)", "Expand sidebar (⌘B)") : t("ย่อเมนูด้านข้าง (⌘B)", "Collapse sidebar (⌘B)")}
+              data-tip={rail ? t("ขยายเมนู (⌘B)", "Expand (⌘B)") : t("ย่อเมนู (⌘B)", "Collapse (⌘B)")}
+              title={rail ? t("ขยายเมนู (⌘B)", "Expand (⌘B)") : t("ย่อเมนู (⌘B)", "Collapse (⌘B)")}
+              onClick={toggleRail}
             >
               <ArenaUiIcon name="collapse" />
             </button>
@@ -470,6 +557,7 @@ export function ArenaScoreShell({
                     data-tip={item.label}
                     href={item.href}
                     title={item.label}
+                    onClick={(event) => handleLinkClick(event, item.href)}
                   >
                     <ArenaNavIcon name={item.icon} size={20} />
                     <span className="af-nav-label">{item.label}</span>
@@ -560,7 +648,7 @@ export function ArenaScoreShell({
                 <ArenaUiIcon name="menu" />
               </button>
 
-              <a className="mender-brand" href="/">
+              <a className="mender-brand" href="/" onClick={(event) => handleLinkClick(event, "/")}>
                 <span className="mender-brand__mark" aria-hidden="true">
                   <ArenaIconBasketball size={20} />
                 </span>
@@ -589,6 +677,7 @@ export function ArenaScoreShell({
                     href={item.href}
                     className={`mender-top-nav__link${isActive ? " is-active" : ""}`}
                     aria-current={isActive ? "page" : undefined}
+                    onClick={(event) => handleLinkClick(event, item.href)}
                   >
                     {item.label}
                   </a>
@@ -768,6 +857,7 @@ export function ArenaScoreShell({
               className={`af-bottom-item${item.active ? " is-active" : ""}`}
               aria-current={item.active ? "page" : undefined}
               href={item.href}
+              onClick={(event) => handleLinkClick(event, item.href)}
             >
               <ArenaNavIcon name={item.icon} size={22} />
               <span className="af-bottom-label">{item.label}</span>

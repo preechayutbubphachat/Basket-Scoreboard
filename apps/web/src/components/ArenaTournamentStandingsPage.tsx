@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getDefaultApiBaseUrl } from "../lib/apiClient";
+import { fetchPublicJsonCached, invalidatePublicApiCache } from "../lib/publicApiCache";
 import {
   ArenaIconBasketball,
   ArenaIconCalendar,
@@ -89,9 +90,11 @@ export function ArenaTournamentStandingsPage({
   useEffect(() => {
     if (initialTournaments) return;
     let cancelled = false;
-    fetch(`${getDefaultApiBaseUrl()}/public/tournaments`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { data?: { tournaments?: StandingsTournamentOption[] } } | null) => {
+    fetchPublicJsonCached<{ data?: { tournaments?: StandingsTournamentOption[] } }>(
+      `${getDefaultApiBaseUrl()}/public/tournaments`,
+      15_000
+    )
+      .then((json) => {
         if (cancelled) return;
         const list = json?.data?.tournaments ?? [];
         setTournaments(list);
@@ -109,22 +112,23 @@ export function ArenaTournamentStandingsPage({
     if (tournamentId) setSelectedId(tournamentId);
   }, [tournamentId]);
 
-  const loadStandings = useCallback(async () => {
+  const loadStandings = useCallback(async (forceRefresh = false) => {
     if (!selectedId) {
       setLoading(false);
       return;
     }
     setLoading(true);
     setError(null);
+    const url = `${getDefaultApiBaseUrl()}/public/tournaments/${encodeURIComponent(selectedId)}/standings`;
+    if (forceRefresh) {
+      invalidatePublicApiCache(url);
+    }
     try {
-      const res = await fetch(
-        `${getDefaultApiBaseUrl()}/public/tournaments/${encodeURIComponent(selectedId)}/standings`
-      );
-      if (!res.ok) {
+      const json = await fetchPublicJsonCached<{ data?: PublicStandingsResponseData }>(url, 15_000);
+      if (!json) {
         setError(t("ไม่สามารถโหลดตารางคะแนนได้", "Failed to load standings."));
         return;
       }
-      const json = (await res.json()) as { data?: PublicStandingsResponseData };
       setStandings(json.data ?? null);
     } catch {
       setError(t("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ", "Network error loading standings."));
@@ -219,7 +223,7 @@ export function ArenaTournamentStandingsPage({
                 <button
                   type="button"
                   className="finora-header-cta is-secondary tactile-btn"
-                  onClick={() => void loadStandings()}
+                  onClick={() => void loadStandings(true)}
                   disabled={loading}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

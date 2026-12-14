@@ -22,6 +22,7 @@ import {
   updateScene,
   updateScreen
 } from "../displayScreens/displayScreenService.js";
+import { getSwrCached, invalidateSwrPrefix } from "../lib/swrCache.js";
 
 export function registerDisplayScreenRoutes(
   app: FastifyInstance,
@@ -75,6 +76,7 @@ export function registerDisplayScreenRoutes(
         return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
       }
 
+      invalidateSwrPrefix("public:display:", pool);
       return reply.status(201).send({
         ok: true,
         data: { screen: result.value }
@@ -120,6 +122,7 @@ export function registerDisplayScreenRoutes(
         return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
       }
 
+      invalidateSwrPrefix("public:display:", pool);
       return {
         ok: true,
         data: { screen: result.value }
@@ -165,6 +168,7 @@ export function registerDisplayScreenRoutes(
         return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
       }
 
+      invalidateSwrPrefix("public:display:", pool);
       return reply.status(201).send({
         ok: true,
         data: { scene: result.value }
@@ -188,6 +192,7 @@ export function registerDisplayScreenRoutes(
         return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
       }
 
+      invalidateSwrPrefix("public:display:", pool);
       return {
         ok: true,
         data: { scene: result.value }
@@ -211,6 +216,7 @@ export function registerDisplayScreenRoutes(
         return reply.status(result.statusCode).send(apiError(result.reasonCode as ReasonCode, result.message));
       }
 
+      invalidateSwrPrefix("public:display:", pool);
       return {
         ok: true,
         data: { activeScene: result.value }
@@ -221,11 +227,28 @@ export function registerDisplayScreenRoutes(
   app.get<{ Params: { screenSlug: string } }>(
     "/api/v1/public/display/:screenSlug",
     async (request, reply) => {
-      const result = await getPublicDisplay(pool, request.params.screenSlug);
-      if (!result.ok) {
-        return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
+      const { screenSlug } = request.params;
+      const result = await getSwrCached(
+        `public:display:${screenSlug}`,
+        async () => {
+          const loaded = await getPublicDisplay(pool, screenSlug);
+          return loaded.ok ? loaded : undefined;
+        },
+        { ttlMs: 2_000, staleMaxMs: 10_000, scope: pool }
+      );
+      if (!result) {
+        const direct = await getPublicDisplay(pool, screenSlug);
+        if (!direct.ok) {
+          return reply.status(direct.statusCode).send(apiError(direct.reasonCode, direct.message));
+        }
+        reply.header("Cache-Control", "public, max-age=2, stale-while-revalidate=10");
+        return {
+          ok: true,
+          data: direct.value
+        };
       }
 
+      reply.header("Cache-Control", "public, max-age=2, stale-while-revalidate=10");
       return {
         ok: true,
         data: result.value

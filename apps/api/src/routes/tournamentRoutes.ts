@@ -26,6 +26,7 @@ import {
   listTournamentSummaries
 } from "../tournaments/tournamentScheduleService.js";
 import { getTournamentStandings } from "../tournaments/tournamentStandingsService.js";
+import { getSwrCached, invalidateSwrPrefix, invalidateTournamentPublicCaches } from "../lib/swrCache.js";
 import {
   cancelScheduledTournamentMatch,
   createScheduledTournamentMatch,
@@ -471,6 +472,8 @@ export function registerTournamentRoutes(
         return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
       }
 
+      invalidateTournamentPublicCaches(request.params.tournamentId, pool);
+      invalidateSwrPrefix("public:display:", pool);
       return {
         ok: true,
         data: { theme: result.value }
@@ -516,6 +519,8 @@ export function registerTournamentRoutes(
         return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
       }
 
+      invalidateTournamentPublicCaches(undefined, pool);
+      invalidateSwrPrefix("public:display:", pool);
       return {
         ok: true,
         data: { profile: result.value }
@@ -602,11 +607,32 @@ export function registerTournamentRoutes(
     }
   );
 
-  app.get("/api/v1/public/tournaments", async () => {
+  app.addHook("onResponse", async (request, reply) => {
+    if (reply.statusCode >= 400) return;
+    if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") return;
+    const url = request.url;
+    if (
+      url.startsWith("/api/v1/tournaments") ||
+      url.startsWith("/api/v1/courts") ||
+      url.startsWith("/api/v1/venues") ||
+      url.startsWith("/api/v1/teams")
+    ) {
+      const tournamentId = (request.params as { tournamentId?: string } | undefined)?.tournamentId;
+      invalidateTournamentPublicCaches(tournamentId, pool);
+    }
+  });
+
+  app.get("/api/v1/public/tournaments", async (_request, reply) => {
+    const tournaments = await getSwrCached(
+      "public:tournaments",
+      () => listTournamentSummaries(pool, { publicOnly: true }),
+      { ttlMs: 15_000, staleMaxMs: 60_000, scope: pool }
+    );
+    reply.header("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
     return {
       ok: true,
       data: {
-        tournaments: await listTournamentSummaries(pool, { publicOnly: true })
+        tournaments
       }
     };
   });
@@ -624,14 +650,25 @@ export function registerTournamentRoutes(
           .send(apiError(reasonCodes.VALIDATION_ERROR, "Invalid public schedule filter parameters"));
       }
 
-      const schedule = await getTournamentSchedule(pool, request.params.tournamentId, {
-        publicOnly: true,
-        filters: parsedQuery.data
-      });
+      const { tournamentId } = request.params;
+      const f = parsedQuery.data;
+      const cacheKey = `public:schedule:${tournamentId}:s=${f.status ?? ""}:c=${f.court ?? ""}:q=${f.q ?? ""}:l=${f.limit ?? ""}`;
+      const schedule = await getSwrCached(
+        cacheKey,
+        async () => {
+          const loaded = await getTournamentSchedule(pool, tournamentId, {
+            publicOnly: true,
+            filters: f
+          });
+          return loaded ?? undefined;
+        },
+        { ttlMs: 15_000, staleMaxMs: 60_000, scope: pool }
+      );
       if (!schedule) {
         return reply.status(404).send(apiError(reasonCodes.MATCH_NOT_FOUND, "Public tournament schedule was not found"));
       }
 
+      reply.header("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
       return {
         ok: true,
         data: schedule
@@ -642,11 +679,20 @@ export function registerTournamentRoutes(
   app.get<{ Params: { tournamentId: string } }>(
     "/api/v1/public/tournaments/:tournamentId/standings",
     async (request, reply) => {
-      const standings = await getTournamentStandings(pool, request.params.tournamentId, { publicOnly: true });
+      const { tournamentId } = request.params;
+      const standings = await getSwrCached(
+        `public:standings:${tournamentId}`,
+        async () => {
+          const loaded = await getTournamentStandings(pool, tournamentId, { publicOnly: true });
+          return loaded ?? undefined;
+        },
+        { ttlMs: 15_000, staleMaxMs: 60_000, scope: pool }
+      );
       if (!standings) {
         return reply.status(404).send(apiError(reasonCodes.MATCH_NOT_FOUND, "Public tournament standings were not found"));
       }
 
+      reply.header("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
       return {
         ok: true,
         data: standings

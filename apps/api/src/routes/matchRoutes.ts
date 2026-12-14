@@ -33,6 +33,7 @@ import {
   timeoutOpportunityCorrectionCommandSchema
 } from "@basket-scoreboard/api-contracts";
 import { appendScoreAddedCommand } from "../matchEventStore/appendScoreCommand.js";
+import { getSwrCached, invalidateMatchPublicCaches } from "../lib/swrCache.js";
 import { appendTimeoutOpportunityFactCommand } from "../matchEventStore/appendTimeoutOpportunityFactCommand.js";
 import { appendTimeoutOpportunityCorrectionCommand } from "../matchEventStore/appendTimeoutOpportunityCorrectionCommand.js";
 import {
@@ -424,64 +425,97 @@ export function registerMatchRoutes(
     }
   );
 
+  const publicMetaCache = new Map<string, { value: Awaited<ReturnType<typeof resolvePublicMatchMetadata>> | undefined; expiresAt: number }>();
+  const publicThemeCache = new Map<string, { value: Awaited<ReturnType<typeof resolvePublicDisplayTheme>> | null; expiresAt: number }>();
+  const PUBLIC_AUX_CACHE_TTL_MS = 5_000;
+
   app.get<{ Params: { matchId: string } }>(
     "/api/v1/public/matches/:matchId/scoreboard",
     async (request, reply) => {
-      const connection = await pool.getConnection();
-
+      const { matchId } = request.params;
       try {
-        const projection = await getScoreboardProjectionView(connection, request.params.matchId);
+        const payload = await getSwrCached(
+          `public:scoreboard:${matchId}:default`,
+          async () => {
+            const connection = await pool.getConnection();
+            try {
+              const projection = await getScoreboardProjectionView(connection, matchId);
+              if (!projection) {
+                return undefined;
+              }
 
-        if (!projection) {
+              const now = Date.now();
+              let matchMetadata: Awaited<ReturnType<typeof resolvePublicMatchMetadata>> | undefined;
+              const cachedMeta = publicMetaCache.get(matchId);
+              if (cachedMeta && cachedMeta.expiresAt > now) {
+                matchMetadata = cachedMeta.value;
+              } else {
+                try {
+                  matchMetadata = await resolvePublicMatchMetadata(connection, matchId);
+                  publicMetaCache.set(matchId, { value: matchMetadata, expiresAt: now + PUBLIC_AUX_CACHE_TTL_MS });
+                } catch (metadataError) {
+                  request.log.warn(
+                    {
+                      err: metadataError,
+                      matchId,
+                      route: "GET /api/v1/public/matches/:matchId/scoreboard"
+                    },
+                    "Public match metadata could not be resolved; omitting optional metadata"
+                  );
+                }
+              }
+
+              let displayTheme: Awaited<ReturnType<typeof resolvePublicDisplayTheme>> | null = null;
+              const cachedTheme = publicThemeCache.get(matchId);
+              if (cachedTheme && cachedTheme.expiresAt > now) {
+                displayTheme = cachedTheme.value;
+              } else {
+                try {
+                  displayTheme = await resolvePublicDisplayTheme(pool, matchId);
+                  publicThemeCache.set(matchId, { value: displayTheme, expiresAt: now + PUBLIC_AUX_CACHE_TTL_MS });
+                } catch (themeError) {
+                  request.log.warn(
+                    {
+                      err: themeError,
+                      matchId,
+                      route: "GET /api/v1/public/matches/:matchId/scoreboard"
+                    },
+                    "Public display theme could not be resolved; using default arena theme"
+                  );
+                  displayTheme = null;
+                }
+              }
+
+              return toPublicScoreboardProjection(
+                {
+                  ...projection,
+                  displayTheme
+                },
+                matchMetadata
+              );
+            } finally {
+              connection.release();
+            }
+          },
+          { ttlMs: 1_000, staleMaxMs: 5_000, scope: pool }
+        );
+
+        if (!payload) {
           return reply.status(404).send(apiError(reasonCodes.MATCH_NOT_FOUND, "Match projection was not found"));
         }
 
-        let matchMetadata;
-        try {
-          matchMetadata = await resolvePublicMatchMetadata(connection, request.params.matchId);
-        } catch (metadataError) {
-          request.log.warn(
-            {
-              err: metadataError,
-              matchId: request.params.matchId,
-              route: "GET /api/v1/public/matches/:matchId/scoreboard"
-            },
-            "Public match metadata could not be resolved; omitting optional metadata"
-          );
-        }
-
-        try {
-          const displayTheme = await resolvePublicDisplayTheme(pool, request.params.matchId);
-          return toPublicScoreboardProjection({
-            ...projection,
-            displayTheme
-          }, matchMetadata);
-        } catch (themeError) {
-          request.log.warn(
-            {
-              err: themeError,
-              matchId: request.params.matchId,
-              route: "GET /api/v1/public/matches/:matchId/scoreboard"
-            },
-            "Public display theme could not be resolved; using default arena theme"
-          );
-          return toPublicScoreboardProjection({
-            ...projection,
-            displayTheme: null
-          }, matchMetadata);
-        }
+        reply.header("Cache-Control", "public, max-age=1, stale-while-revalidate=5");
+        return payload;
       } catch (error) {
         request.log.error(
           {
             err: error,
-            matchId: request.params.matchId,
+            matchId,
             route: "GET /api/v1/public/matches/:matchId/scoreboard"
           },
           "Public scoreboard read failed"
         );
         return reply.status(500).send(apiError(reasonCodes.INTERNAL_ERROR, "Public scoreboard could not be loaded"));
-      } finally {
-        connection.release();
       }
     }
   );
@@ -524,6 +558,8 @@ export function registerMatchRoutes(
         return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
       }
 
+      publicThemeCache.delete(request.params.matchId);
+      invalidateMatchPublicCaches(request.params.matchId, { scope: pool });
       return {
         ok: true,
         data: { override: result.value }
@@ -1165,6 +1201,8 @@ async function emitProjectionUpdateForAcceptedCommand(
   if (status !== "ACCEPTED") {
     return;
   }
+
+  invalidateMatchPublicCaches(matchId, { includeTournamentLists: true, scope: pool });
 
   const connection = await pool.getConnection();
 

@@ -17,18 +17,25 @@ import { resolvePublicMatchMetadata } from "../publicScoreboard/publicMatchMetad
 import { loadAuthoritativeRosterBaseline } from "../rosters/rosterBaselineService.js";
 import { serializePublicRosterBaseline } from "../rosters/rosterBaselinePublicSerializer.js";
 import { getReadinessForMatches } from "../matchReadiness/matchReadinessService.js";
+import { listMatchLineup } from "../rosters/rosterRepository.js";
+import { invalidateMatchPublicCaches } from "../lib/swrCache.js";
 
 export type ProjectionRealtime = {
   emitProjectionUpdated: (projection: ScoreboardProjection) => Promise<void>;
   emitRosterBaselineUpdated: (payload: { matchId: string; teamSide: "HOME" | "AWAY"; protectedProjection: unknown; publicProjection?: unknown }) => Promise<void>;
+  emitRosterLineupUpdated?: (payload: { matchId: string; lineup: unknown }) => Promise<void>;
 };
 
 export const noopProjectionRealtime: ProjectionRealtime = {
-  emitProjectionUpdated: async () => undefined,
-  emitRosterBaselineUpdated: async () => undefined
+  emitProjectionUpdated: async (projection) => {
+    invalidateMatchPublicCaches(projection.matchId, { includeTournamentLists: true });
+  },
+  emitRosterBaselineUpdated: async () => undefined,
+  emitRosterLineupUpdated: async () => undefined
 };
 
 export function registerProjectionRealtime(app: FastifyInstance, pool: Pool): ProjectionRealtime {
+  const metadataCache = new Map<string, { value: Awaited<ReturnType<typeof resolvePublicMatchMetadata>>; expiresAt: number }>();
   const io = new SocketIoServer(app.server, {
     cors: buildSocketCorsOptions(),
     path: "/socket.io",
@@ -70,6 +77,10 @@ export function registerProjectionRealtime(app: FastifyInstance, pool: Pool): Pr
         await socket.join(operatorMatchRoom(payload.matchId));
         socket.emit("match:operator-snapshot", response.json());
         await emitRosterBaselineSnapshots(socket, payload.matchId, "protected");
+        const rosterLineup = await listMatchLineup(pool, payload.matchId);
+        if (rosterLineup) {
+          socket.emit("roster-lineup:protected-snapshot", rosterLineup);
+        }
         return;
       }
 
@@ -107,6 +118,7 @@ export function registerProjectionRealtime(app: FastifyInstance, pool: Pool): Pr
 
   return {
     async emitProjectionUpdated(projection) {
+      invalidateMatchPublicCaches(projection.matchId, { includeTournamentLists: true, scope: pool });
       const matchMetadata = await resolveMetadataSafely(projection.matchId);
       const payload: PublicProjectionUpdatedPayload = {
         matchId: projection.matchId,
@@ -125,6 +137,9 @@ export function registerProjectionRealtime(app: FastifyInstance, pool: Pool): Pr
         return;
       }
       io.to(matchRoom(payload.matchId)).emit("roster-baseline:public-updated", { matchId: payload.matchId, teamSide: payload.teamSide, projection: publicProjection, readiness: toPublicReadiness(readiness) });
+    },
+    async emitRosterLineupUpdated(payload) {
+      await emitAuthorizedOperatorUpdate(payload.matchId, "roster-lineup.updated", payload);
     }
   };
 
@@ -181,8 +196,15 @@ export function registerProjectionRealtime(app: FastifyInstance, pool: Pool): Pr
   }
 
   async function resolveMetadataSafely(matchId: string) {
+    const now = Date.now();
+    const cached = metadataCache.get(matchId);
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
     try {
-      return await resolvePublicMatchMetadata(pool, matchId);
+      const value = await resolvePublicMatchMetadata(pool, matchId);
+      metadataCache.set(matchId, { value, expiresAt: now + 10_000 });
+      return value;
     } catch (error) {
       app.log.warn(
         { err: error, matchId },
