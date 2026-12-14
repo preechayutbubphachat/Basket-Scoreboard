@@ -592,9 +592,115 @@
   text-transform: uppercase;
 }
 
-/* Legacy content wrapper inside ArenaScore shell */
-.arena-legacy-panel {
+/* Legacy content wrapper inside ArenaScore shell — full dark-emerald continuity across all sub-pages */
+.arena-shell .panel,
+.arena-shell .status-panel,
+.arena-shell .card,
+.arena-shell .tournament-card,
+.arena-shell .match-card,
+.arena-shell .summary-card,
+.arena-shell .stat-card,
+.arena-shell .section-card {
+  background: var(--arena-surface);
+  border: 1px solid var(--arena-border-subtle);
   border-radius: 18px;
+  color: var(--arena-text);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+}
+
+.arena-shell .panel .card,
+.arena-shell .panel .tournament-card,
+.arena-shell .panel .match-card,
+.arena-shell .panel .summary-card,
+.arena-shell .panel .stat-card,
+.arena-shell .panel article {
+  background: var(--arena-surface-elevated);
+  border: 1px solid var(--arena-border-subtle);
+  border-radius: 14px;
+  color: var(--arena-text);
+}
+
+.arena-shell .panel h1,
+.arena-shell .panel h2,
+.arena-shell .panel h3,
+.arena-shell .panel h4,
+.arena-shell .panel strong,
+.arena-shell .panel dd,
+.arena-shell .panel label {
+  color: var(--arena-text);
+}
+
+.arena-shell .panel p,
+.arena-shell .panel dt,
+.arena-shell .panel .muted,
+.arena-shell .panel .helper-text,
+.arena-shell .panel small {
+  color: var(--arena-text-muted);
+}
+
+.arena-shell .panel a {
+  color: var(--arena-emerald-bright);
+}
+
+.arena-shell .panel input,
+.arena-shell .panel select,
+.arena-shell .panel textarea {
+  background: var(--arena-bg);
+  color: var(--arena-text);
+  border: 1px solid var(--arena-border-subtle);
+  border-radius: 10px;
+}
+
+.arena-shell .panel input:focus,
+.arena-shell .panel select:focus,
+.arena-shell .panel textarea:focus {
+  outline: none;
+  border-color: var(--arena-emerald-bright);
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+}
+
+.arena-shell .panel button,
+.arena-shell .panel .button,
+.arena-shell .panel .button-primary,
+.arena-shell .panel a.button,
+.arena-shell .panel a.button-primary {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  border: 1px solid var(--arena-border-strong);
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.arena-shell .panel button.secondary,
+.arena-shell .panel .button-secondary,
+.arena-shell .panel a.button-secondary {
+  background: var(--arena-surface-elevated);
+  color: var(--arena-text);
+  border: 1px solid var(--arena-border-subtle);
+}
+
+.arena-shell .panel table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--arena-text);
+}
+
+.arena-shell .panel th,
+.arena-shell .panel td {
+  border-bottom: 1px solid var(--arena-border-subtle);
+  color: var(--arena-text);
+}
+
+.arena-shell .panel th {
+  color: var(--arena-text-muted);
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.arena-shell--light .panel,
+.arena-shell--light .status-panel,
+.arena-shell--light .card,
+.arena-shell--light .tournament-card {
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
 }
 
 @media (max-width: 960px) {

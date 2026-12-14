@@ -8315,18 +8315,7 @@ function RoutedApp({ route }: { route: Route }) {
     return content;
   }
 
-  if (
-    route.name === "home" ||
-    route.name === "public-standings" ||
-    route.name === "sponsors" ||
-    route.name === "donations" ||
-    route.name === "profile" ||
-    route.name === "finance"
-  ) {
-    return <ArenaScoreShell pathname={window.location.pathname}>{content}</ArenaScoreShell>;
-  }
-
-  return <Shell>{content}</Shell>;
+  return <ArenaScoreShell pathname={window.location.pathname}>{content}</ArenaScoreShell>;
 }
 
 export default function App() {
