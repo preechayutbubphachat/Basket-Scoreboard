@@ -2388,3 +2388,53 @@ export type RuleProfileSummary = {
   builtIn: boolean;
   createdAt: string;
 };
+
+/* --------------------------------------------------------------------------
+   RM-15 Global Audit Log Dashboard Contracts
+   -------------------------------------------------------------------------- */
+export const globalAuditLogQuerySchema = z.object({
+  entityType: z.string().trim().max(120).optional(),
+  entityId: z.string().trim().max(80).optional(),
+  action: z.string().trim().max(120).optional(),
+  actorRole: z.string().trim().max(80).optional(),
+  hasReason: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+  search: z.string().trim().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional().default(50),
+  offset: z.coerce.number().int().min(0).optional().default(0)
+});
+
+export type GlobalAuditLogQuery = z.infer<typeof globalAuditLogQuerySchema>;
+
+export type GlobalAuditLogEntry = {
+  auditId: string;
+  entityType: string;
+  entityId: string;
+  action: string;
+  actorUserId: string;
+  actorRole: string;
+  deviceId: string;
+  reason: string | null;
+  correlationId: string;
+  causationId: string | null;
+  eventSeq: number | null;
+  oldValue: unknown | null;
+  newValue: unknown | null;
+  createdAt: string;
+};
+
+export type GlobalAuditLogResponse = {
+  rows: GlobalAuditLogEntry[];
+  totalCount: number;
+  limit: number;
+  offset: number;
+  summary: {
+    totalRows: number;
+    withReasonCount: number;
+    missingReasonCount: number;
+    correctionActionCount: number;
+  };
+  generatedAt: string;
+};

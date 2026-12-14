@@ -43,6 +43,7 @@ import { LiveMatchShell } from "./components/LiveMatchShell";
 import { AdminCourtOperationsPage } from "./components/AdminCourtOperationsPage";
 import { AdminTournamentDashboardPanel } from "./components/AdminTournamentDashboardPanel";
 import { AdminRuleProfilesPage } from "./components/AdminRuleProfilesPage";
+import { AdminGlobalAuditLogPage } from "./components/AdminGlobalAuditLogPage";
 import { PublicMatchSummaryPage } from "./components/PublicMatchSummaryPage";
 import { ArenaScoreShell } from "./components/ArenaScoreShell";
 import { ArenaScoreHomePage } from "./components/ArenaScoreHomePage";
@@ -371,6 +372,7 @@ type Route =
   | { name: "admin-match-display-theme"; matchId: string }
   | { name: "admin-courts" }
   | { name: "admin-rule-profiles" }
+  | { name: "admin-audit-logs" }
   | { name: "admin-display-screens" }
   | { name: "admin-display-screen-new" }
   | { name: "admin-display-screen-detail"; screenId: string }
@@ -569,6 +571,7 @@ function parseRoute(pathname: string): Route {
   if (pathname === "/admin/tournaments") return { name: "admin-tournaments" };
   if (pathname === "/admin/courts") return { name: "admin-courts" };
   if (pathname === "/admin/rule-profiles") return { name: "admin-rule-profiles" };
+  if (pathname === "/admin/audit-logs") return { name: "admin-audit-logs" };
   if (pathname === "/admin/display-screens") return { name: "admin-display-screens" };
   if (pathname === "/admin/display-screens/new") return { name: "admin-display-screen-new" };
   if (pathname === "/operator/matches") return { name: "operator-matches" };
@@ -8165,6 +8168,12 @@ function RoutedApp({ route }: { route: Route }) {
         return (
           <ProtectedRoute requireAdmin>
             <AdminMatchDisplayThemePage matchId={route.matchId} />
+          </ProtectedRoute>
+        );
+      case "admin-audit-logs":
+        return (
+          <ProtectedRoute requireAdmin>
+            <AdminGlobalAuditLogPage />
           </ProtectedRoute>
         );
       case "admin-rule-profiles":

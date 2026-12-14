@@ -8,6 +8,7 @@ import { registerGoogleRoutes } from "./auth/googleRoutes.js";
 import { fastifyErrorHandler } from "./errors/apiErrors.js";
 import { registerSpaFallback } from "./frontend/spaFallback.js";
 import { registerUserDashboardRoutes } from "./auth/userDashboard.js";
+import { registerAdminAuditLogRoutes } from "./routes/adminAuditLogRoutes.js";
 import { registerAthleteRoutes } from "./routes/athleteRoutes.js";
 import { registerAuthRoutes } from "./routes/authRoutes.js";
 import { registerDeployDiagnosticsRoutes } from "./routes/deployDiagnosticsRoutes.js";
@@ -70,6 +71,7 @@ export function buildApiApp(options: {
   registerAthleteRoutes(app, pool, auth);
   registerRm08RegistrationRoutes(app, pool, auth);
   registerRuleProfileRoutes(app, pool, auth);
+  registerAdminAuditLogRoutes(app, pool, auth);
   registerTournamentTeamManagementRoutes(app, pool, auth);
   registerTeamAccountRoutes(app, pool, auth);
   registerUserDashboardRoutes(app, pool, auth);
