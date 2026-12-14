@@ -1,8 +1,17 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "mysql2/promise";
 import { z } from "zod";
-import { reasonCodes } from "@basket-scoreboard/api-contracts";
+import {
+  createPermissionRequestSchema,
+  reasonCodes,
+  reviewPermissionRequestSchema
+} from "@basket-scoreboard/api-contracts";
 import { apiError } from "../errors/apiErrors.js";
+import {
+  createPermissionRequest,
+  listPermissionRequests,
+  reviewPermissionRequest
+} from "../auth/permissionRequestService.js";
 import {
   clearSessionCookie,
   loginWithPassword,
@@ -108,6 +117,100 @@ export function registerAuthRoutes(
           loggedOut: true
         }
       });
+    }
+  );
+
+  app.post(
+    "/api/v1/auth/permission-requests",
+    {
+      preHandler: [auth.requireAuth, auth.requireCsrf]
+    },
+    async (request, reply) => {
+      const user = request.user as AuthenticatedUser;
+      const parsedBody = createPermissionRequestSchema.parse(request.body);
+      const created = await createPermissionRequest({
+        requesterUserId: user.userId,
+        requesterName: user.displayName || user.email || "Unknown User",
+        requesterEmail: user.email ?? null,
+        moduleCode: parsedBody.moduleCode,
+        reason: parsedBody.reason,
+        durationHours: parsedBody.durationHours
+      });
+      return reply.status(201).send({
+        ok: true,
+        data: {
+          permissionRequest: created
+        }
+      });
+    }
+  );
+
+  app.get(
+    "/api/v1/auth/permission-requests",
+    {
+      preHandler: [auth.requireAuth]
+    },
+    async (request) => {
+      const user = request.user as AuthenticatedUser;
+      const query = (request.query ?? {}) as { status?: string; moduleCode?: string };
+      const filter: { status?: string; moduleCode?: string; requesterUserId?: string } = {};
+      if (query.status) {
+        filter.status = query.status;
+      }
+      if (query.moduleCode) {
+        filter.moduleCode = query.moduleCode;
+      }
+      if (user.role !== "SUPER_ADMIN") {
+        filter.requesterUserId = user.userId;
+      }
+      const list = await listPermissionRequests(filter);
+      return {
+        ok: true,
+        data: {
+          permissionRequests: list
+        }
+      };
+    }
+  );
+
+  app.post(
+    "/api/v1/auth/permission-requests/:id/review",
+    {
+      preHandler: [auth.requireAuth, auth.requireCsrf]
+    },
+    async (request, reply) => {
+      const user = request.user as AuthenticatedUser;
+      if (user.role !== "SUPER_ADMIN") {
+        return reply
+          .status(403)
+          .send(apiError(reasonCodes.FORBIDDEN, "Only Super Admin can review permission requests"));
+      }
+      const params = request.params as { id: string };
+      const parsedBody = reviewPermissionRequestSchema.parse(request.body);
+      try {
+        const reviewed = await reviewPermissionRequest({
+          requestId: params.id,
+          reviewerUser: user,
+          status: parsedBody.status,
+          durationHours: parsedBody.durationHours,
+          note: parsedBody.note
+        });
+        return {
+          ok: true,
+          data: {
+            permissionRequest: reviewed
+          }
+        };
+      } catch (err) {
+        return reply
+          .status(400)
+          .send(
+            apiError(
+              reasonCodes.VALIDATION_ERROR,
+              (err as Error).message || "Failed to review permission request"
+            )
+          );
+      }
     }
   );
 }

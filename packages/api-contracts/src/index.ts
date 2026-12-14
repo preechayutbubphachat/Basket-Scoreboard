@@ -51,7 +51,66 @@ export type ApiErrorResponse = {
   };
 };
 
-export type RoleCode = "ADMIN" | "SCORER" | "REFEREE" | "VIEWER";
+export type RoleCode =
+  | "SUPER_ADMIN"
+  | "ADMIN"
+  | "REFEREE"
+  | "COACH"
+  | "ATHLETE"
+  | "SCORER"
+  | "VIEWER";
+
+export const restrictedModuleCodes = [
+  "finance.manage",
+  "donation.manage",
+  "match.override",
+  "staff.manage"
+] as const;
+
+export type RestrictedModuleCode = (typeof restrictedModuleCodes)[number];
+
+export const permissionRequestStatuses = [
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+  "EXPIRED"
+] as const;
+
+export type PermissionRequestStatus = (typeof permissionRequestStatuses)[number];
+
+export const createPermissionRequestSchema = z.object({
+  moduleCode: z.enum(restrictedModuleCodes),
+  reason: z.string().trim().min(1, "Reason is required").max(1000),
+  durationHours: z.number().int().min(1).max(720).optional().default(24)
+});
+
+export type CreatePermissionRequestInput = z.infer<typeof createPermissionRequestSchema>;
+
+export const reviewPermissionRequestSchema = z.object({
+  status: z.enum(["APPROVED", "REJECTED"]),
+  durationHours: z.number().int().min(1).max(8760).optional(),
+  note: z.string().trim().max(1000).optional()
+});
+
+export type ReviewPermissionRequestInput = z.infer<typeof reviewPermissionRequestSchema>;
+
+export type PermissionRequest = {
+  requestId: string;
+  requesterUserId: string;
+  requesterName?: string | null;
+  requesterEmail?: string | null;
+  moduleCode: RestrictedModuleCode;
+  reason: string;
+  durationHours: number;
+  status: PermissionRequestStatus;
+  createdAt: string;
+  reviewedByUserId?: string | null;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+  grantedAt?: string | null;
+  expiresAt?: string | null;
+};
 
 export type MatchOfficialRoleCode =
   | "REFEREE"
@@ -1030,6 +1089,7 @@ export function assignmentRoleAllowsPermission(roleCode: string, permission: Per
 export type AuthenticatedUser = {
   userId: string;
   email?: string;
+  username?: string | null;
   displayName?: string;
   role: RoleCode;
   roles?: RoleCode[];
@@ -2095,3 +2155,103 @@ export type RealtimeErrorPayload = {
   matchId?: string;
   serverTime: string;
 };
+
+/* --------------------------------------------------------------------------
+   Phase 2 Finance, Donations & Sponsors Contracts
+   -------------------------------------------------------------------------- */
+export const financeEntryTypes = ["INCOME", "EXPENSE"] as const;
+export type FinanceEntryType = (typeof financeEntryTypes)[number];
+
+export const financeCategories = [
+  "TEAM_FEE",
+  "SPONSOR_FUND",
+  "DONATION",
+  "VENUE_RENTAL",
+  "REFEREE_PAY",
+  "EQUIPMENT",
+  "OTHER"
+] as const;
+export type FinanceCategory = (typeof financeCategories)[number];
+
+export const financeEntryStatuses = ["RECORDED", "APPROVED", "REJECTED"] as const;
+export type FinanceEntryStatus = (typeof financeEntryStatuses)[number];
+
+export const createFinanceEntrySchema = z.object({
+  tournamentId: z.string().uuid().optional(),
+  type: z.enum(financeEntryTypes),
+  category: z.enum(financeCategories),
+  amount: z.number().positive(),
+  description: z.string().min(2).max(500),
+  referenceSlipUrl: z.string().url().or(z.string().min(1)).optional(),
+  note: z.string().max(500).optional()
+});
+export type CreateFinanceEntryInput = z.infer<typeof createFinanceEntrySchema>;
+
+export const reviewFinanceEntrySchema = z.object({
+  action: z.enum(["APPROVE", "REJECT"]),
+  note: z.string().max(500).optional()
+});
+export type ReviewFinanceEntryInput = z.infer<typeof reviewFinanceEntrySchema>;
+
+export const sponsorTiers = ["PLATINUM", "GOLD", "SILVER", "COMMUNITY"] as const;
+export type SponsorTier = (typeof sponsorTiers)[number];
+
+export const sponsorEmblemThemes = [
+  "emblem-amber",
+  "emblem-green",
+  "emblem-cyan",
+  "emblem-rose",
+  "emblem-purple"
+] as const;
+export type SponsorEmblemTheme = (typeof sponsorEmblemThemes)[number];
+
+export const sponsorStatuses = ["ACTIVE", "PENDING_APPROVAL", "ARCHIVED"] as const;
+export type SponsorStatus = (typeof sponsorStatuses)[number];
+
+export const createSponsorSchema = z.object({
+  code: z.string().min(1).max(20),
+  shortNameTh: z.string().min(2).max(100),
+  shortNameEn: z.string().min(2).max(100),
+  fullNameTh: z.string().min(2).max(200),
+  fullNameEn: z.string().min(2).max(200),
+  categoryTh: z.string().min(2).max(150),
+  categoryEn: z.string().min(2).max(150),
+  descTh: z.string().min(5).max(1000),
+  descEn: z.string().min(5).max(1000),
+  perkTh: z.string().max(250).optional(),
+  perkEn: z.string().max(250).optional(),
+  tier: z.enum(sponsorTiers).default("COMMUNITY"),
+  icon: z.string().min(1).max(10).default("🏀"),
+  logoUrl: z.string().url().or(z.string().min(1)).optional(),
+  websiteUrl: z.string().url().optional(),
+  emblemTheme: z.enum(sponsorEmblemThemes).default("emblem-green"),
+  displayOrder: z.number().int().default(0)
+});
+export type CreateSponsorInput = z.infer<typeof createSponsorSchema>;
+
+export const updateSponsorSchema = createSponsorSchema.partial().extend({
+  status: z.enum(sponsorStatuses).optional()
+});
+export type UpdateSponsorInput = z.infer<typeof updateSponsorSchema>;
+
+export const donationStatuses = ["PENDING_APPROVAL", "APPROVED", "REJECTED"] as const;
+export type DonationStatus = (typeof donationStatuses)[number];
+
+export const createDonationSchema = z.object({
+  tournamentId: z.string().uuid().optional(),
+  donorNameTh: z.string().min(2).max(150),
+  donorNameEn: z.string().max(150).optional(),
+  amount: z.number().positive(),
+  purposeTh: z.string().min(2).max(250),
+  purposeEn: z.string().max(250).optional(),
+  messageTh: z.string().max(500).optional(),
+  messageEn: z.string().max(500).optional(),
+  slipUrl: z.string().url().or(z.string().min(1)).optional()
+});
+export type CreateDonationInput = z.infer<typeof createDonationSchema>;
+
+export const reviewDonationSchema = z.object({
+  action: z.enum(["APPROVE", "REJECT"]),
+  note: z.string().max(500).optional()
+});
+export type ReviewDonationInput = z.infer<typeof reviewDonationSchema>;

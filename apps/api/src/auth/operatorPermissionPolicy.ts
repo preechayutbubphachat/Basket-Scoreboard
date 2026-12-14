@@ -7,6 +7,16 @@ import {
 } from "@basket-scoreboard/api-contracts";
 
 const basePermissionsBySystemRole: Record<RoleCode, readonly PermissionCode[]> = {
+  SUPER_ADMIN: [
+    "match.create",
+    "match.read",
+    ...matchOperatorPermissions,
+    "match.correction.request",
+    "match.correction.apply",
+    "match.correction.reject",
+    "match.audit.read",
+    "public.scoreboard.read"
+  ],
   ADMIN: [
     "match.create",
     "match.read",
@@ -24,6 +34,8 @@ const basePermissionsBySystemRole: Record<RoleCode, readonly PermissionCode[]> =
     "public.scoreboard.read"
   ],
   REFEREE: ["match.read", "match.correction.request", "public.scoreboard.read"],
+  COACH: ["match.read", "public.scoreboard.read"],
+  ATHLETE: ["match.read", "public.scoreboard.read"],
   VIEWER: ["match.read", "public.scoreboard.read"]
 };
 

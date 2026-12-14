@@ -38,7 +38,7 @@ export async function evaluateAuthorization(
     };
   }
 
-  if (user.role === "ADMIN") {
+  if (user.role === "ADMIN" || user.role === "SUPER_ADMIN") {
     return { allowed: true };
   }
 
@@ -81,11 +81,17 @@ export async function canAccessProtectedRosterState(
   user: AuthenticatedUser | null | undefined,
   matchId: string
 ) {
-  if (!user || (user.role !== "ADMIN" && user.role !== "REFEREE" && user.role !== "SCORER")) {
+  if (
+    !user ||
+    (user.role !== "SUPER_ADMIN" &&
+      user.role !== "ADMIN" &&
+      user.role !== "REFEREE" &&
+      user.role !== "SCORER")
+  ) {
     return false;
   }
 
-  if (user.role === "ADMIN" && user.authMode !== "DEV_HEADER") return true;
+  if ((user.role === "ADMIN" || user.role === "SUPER_ADMIN") && user.authMode !== "DEV_HEADER") return true;
 
   if (user.authMode === "DEV_HEADER") return false;
 
@@ -181,7 +187,15 @@ function isCsrfExempt(request: FastifyRequest) {
 }
 
 function parseRole(value: string | undefined): RoleCode | null {
-  if (value === "ADMIN" || value === "SCORER" || value === "REFEREE" || value === "VIEWER") {
+  if (
+    value === "SUPER_ADMIN" ||
+    value === "ADMIN" ||
+    value === "SCORER" ||
+    value === "REFEREE" ||
+    value === "COACH" ||
+    value === "ATHLETE" ||
+    value === "VIEWER"
+  ) {
     return value;
   }
 

@@ -6,10 +6,12 @@ import { createDatabasePool } from "./db.js";
 import { createAuthHandlers } from "./auth/sessionAuth.js";
 import { fastifyErrorHandler } from "./errors/apiErrors.js";
 import { registerSpaFallback } from "./frontend/spaFallback.js";
+import { registerUserDashboardRoutes } from "./auth/userDashboard.js";
 import { registerAthleteRoutes } from "./routes/athleteRoutes.js";
 import { registerAuthRoutes } from "./routes/authRoutes.js";
 import { registerDeployDiagnosticsRoutes } from "./routes/deployDiagnosticsRoutes.js";
 import { registerDisplayScreenRoutes } from "./routes/displayScreenRoutes.js";
+import { registerFinanceRoutes } from "./routes/financeRoutes.js";
 import { registerMatchOfficialRoutes } from "./routes/matchOfficialRoutes.js";
 import { registerMatchRoutes } from "./routes/matchRoutes.js";
 import { registerMediaRoutes } from "./routes/mediaRoutes.js";
@@ -18,6 +20,7 @@ import { registerRm08RegistrationRoutes } from "./routes/rm08RegistrationRoutes.
 import { registerRosterRoutes } from "./routes/rosterRoutes.js";
 import { registerTournamentRoutes } from "./routes/tournamentRoutes.js";
 import { registerTournamentTeamAthleteRoutes } from "./routes/tournamentTeamAthleteRoutes.js";
+import { registerTeamAccountRoutes } from "./tournaments/teamAccounts.js";
 import { registerTournamentTeamManagementRoutes } from "./tournaments/tournamentTeamManagement.js";
 import {
   noopProjectionRealtime,
@@ -31,7 +34,8 @@ export function buildApiApp(options: {
   realtime?: { enabled?: boolean; service?: ProjectionRealtime };
 } = {}) {
   const app = Fastify({
-    logger: false
+    logger: false,
+    bodyLimit: 15 * 1024 * 1024
   });
   const pool = options.pool ?? createDatabasePool();
   const auth = createAuthHandlers(pool);
@@ -63,6 +67,9 @@ export function buildApiApp(options: {
   registerAthleteRoutes(app, pool, auth);
   registerRm08RegistrationRoutes(app, pool, auth);
   registerTournamentTeamManagementRoutes(app, pool, auth);
+  registerTeamAccountRoutes(app, pool, auth);
+  registerUserDashboardRoutes(app, pool, auth);
+  registerFinanceRoutes(app, pool, auth);
   registerTournamentTeamAthleteRoutes(app, pool, auth);
   registerSpaFallback(
     app,
