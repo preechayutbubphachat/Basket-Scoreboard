@@ -184,8 +184,10 @@ RM-10-D1 = DISCOVERY COMPLETE (`docs/design/RM10_D1_COURT_OPERATIONS_DISCOVERY.m
 RM-10-P1 = IMPLEMENTATION COMPLETE (Court Operations Read Model API & Guarded Court Update API)
 RM-10-P2 = IMPLEMENTATION COMPLETE (Court Operations Dashboard UI `/admin/courts`)
 RM-11 = CURRENT
+RM-11-D1 = DISCOVERY COMPLETE (`docs/design/RM11_D1_MATCH_SUMMARY_DISCOVERY.md`)
+RM-11-P1 = PENDING (READY FOR AUTHORIZATION: Period Breakdown Derivation & Public Sanitized Summary Endpoint)
 RM-12 through RM-18 = PENDING
-Next safe step: RM-11-D1 - Match Summary Dashboard discovery and contract/visual gap audit
+Next safe step: RM-11-P1 - Period Breakdown Derivation & Public Sanitized Summary Endpoint (no DB migration or event-model change required)
 ```
 
 ## 6. Straight-Line Diagram
@@ -501,19 +503,21 @@ There is no parallel top-level path.
 
 ### RM-11 - Match Summary Dashboard
 
+- Current milestone state: `CURRENT`; `RM-11-D1` is `DISCOVERY COMPLETE` (`docs/design/RM11_D1_MATCH_SUMMARY_DISCOVERY.md`, baseline `cfdc11c`).
 - Objective: deliver authoritative operator/admin summary and public-safe final result.
 - Visual target: `Match Summary Dashboard.png`.
 - Intended roles: assigned operator, admin, and public viewers for published allowlisted output.
-- Current implementation state: admin/operator summary routes and public FINAL_SUMMARY scene exist; full visual parity and production closure are pending.
+- Current implementation state: protected `GET /api/v1/matches/:matchId/summary`, `MatchSummaryPage`, and `FINAL_SUMMARY` display scene exist; period-by-period breakdown (`Q1`–`Q4`/OT), public sanitized `GET /api/v1/public/matches/:matchId/summary` + `/public/match-summary/:matchId`, and protected CSV export remain to be delivered in `RM-11-P1` and `RM-11-P2`.
 - Domain dependencies: authoritative final outcome, replay-consistent projections, correction state.
-- API/socket dependencies: existing summary/final-summary contracts; public allowlist remains unchanged unless separately approved.
-- Database dependencies: append-only events and rebuildable summary projections.
-- Security: public summary excludes player IDs, audit/correction reasons, sequence, actors, devices, and unpublished data.
-- Acceptance: final score, period breakdown, fouls/timeouts where authorized, official/publication state, guarded actions.
-- Tests: replay/snapshot/correction consistency, public unavailable state, authorization, responsive layout.
+- API/socket dependencies: existing summary contracts plus bounded `RM-11-P1` period breakdown & public sanitized summary endpoint (no socket change required).
+- Database dependencies: existing append-only events and rebuildable summary projections (no migration required).
+- Security: public summary strictly excludes player IDs, audit/correction reasons, sequence, actors, devices, and unpublished/non-final matches.
+- Acceptance: final score, period breakdown, fouls/timeouts where authorized, official/publication state, guarded export.
+- Tests: replay/snapshot/correction consistency, public unavailable state, public privacy allowlist, authorization, responsive layout.
 - Production gate: real finalized match read-only verification; no destructive production correction test.
-- Known blockers: publication/lock/reopen policy.
-- Source requirements: official result and tournament publication policy.
+- Known blockers: none for `RM-11-P1`; ready for explicit start authorization.
+- Source requirements: official result and tournament publication policy (local/FIBA basic).
+- Next safe step: `RM-11-P1 - Period Breakdown Derivation & Public Sanitized Summary Endpoint`.
 - Next milestone: RM-12.
 
 ### RM-12 - Historical Replay Dashboard
