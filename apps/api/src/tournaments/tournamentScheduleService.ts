@@ -2,6 +2,8 @@ import type { Pool, RowDataPacket } from "mysql2/promise";
 import type {
   LiveDashboardMatchItem,
   LiveDashboardWarning,
+  PublicScheduleMeta,
+  PublicScheduleQueryInput,
   ScheduleConflictWarning,
   TournamentScheduleMatch,
   TournamentLiveDashboardResponse,
@@ -94,7 +96,7 @@ export async function listTournamentSummaries(pool: Pool, options: { publicOnly?
 export async function getTournamentSchedule(
   pool: Pool,
   tournamentId: string,
-  options: { publicOnly?: boolean } = {}
+  options: { publicOnly?: boolean; filters?: Partial<PublicScheduleQueryInput> } = {}
 ): Promise<TournamentScheduleResponse | null> {
   const tournament = await getTournamentSummary(pool, tournamentId, options);
   if (!tournament) {
@@ -141,11 +143,20 @@ export async function getTournamentSchedule(
 
   const matches = rows.map(serializeScheduleRow);
 
+  if (options.publicOnly) {
+    const decoratedPublic = await decoratePublicScheduleRows(pool, matches);
+    const { filtered, meta } = applyPublicScheduleFilters(decoratedPublic, options.filters);
+    return {
+      tournament,
+      matches: filtered,
+      generatedAt: new Date().toISOString(),
+      publicScheduleMeta: meta
+    };
+  }
+
   return {
     tournament,
-    matches: options.publicOnly
-      ? await decoratePublicScheduleRows(pool, matches)
-      : await decorateProtectedScheduleRows(pool, matches),
+    matches: await decorateProtectedScheduleRows(pool, matches),
     generatedAt: new Date().toISOString()
   };
 }
@@ -221,17 +232,118 @@ async function decorateProtectedScheduleRows(
   });
 }
 
+function classifyPublicScheduleBucket(status: string): "LIVE" | "SCHEDULED" | "FINAL" | null {
+  switch (status.trim().toUpperCase()) {
+    case "SCHEDULED":
+    case "READY":
+      return "SCHEDULED";
+    case "LIVE":
+    case "PERIOD_BREAK":
+    case "OVERTIME":
+    case "TIMEOUT":
+      return "LIVE";
+    case "FINISHED":
+    case "FINAL":
+      return "FINAL";
+    default:
+      return null;
+  }
+}
+
+function applyPublicScheduleFilters(
+  matches: TournamentScheduleMatch[],
+  filters?: Partial<PublicScheduleQueryInput>
+): { filtered: TournamentScheduleMatch[]; meta: PublicScheduleMeta } {
+  const statusFilter = filters?.status ?? "ALL";
+  const courtFilter = filters?.court?.trim() || null;
+  const searchFilter = filters?.q?.trim() || null;
+  const limitFilter = typeof filters?.limit === "number" && Number.isFinite(filters.limit)
+    ? Math.max(1, Math.min(200, Math.trunc(filters.limit)))
+    : null;
+
+  const availableCourtSet = new Set<string>();
+  for (const match of matches) {
+    const label = match.courtLabel ?? match.venueLabel;
+    if (label && label.trim().length > 0) {
+      availableCourtSet.add(label.trim());
+    }
+  }
+  const availableCourts = Array.from(availableCourtSet).sort((a, b) => a.localeCompare(b));
+
+  const courtNeedle = courtFilter?.toLowerCase() ?? null;
+  const searchNeedle = searchFilter?.toLowerCase() ?? null;
+
+  let filtered = matches.filter((match) => {
+    if (statusFilter !== "ALL") {
+      const bucket = classifyPublicScheduleBucket(match.status);
+      if (bucket !== statusFilter) {
+        return false;
+      }
+    }
+
+    if (courtNeedle) {
+      const courtLabel = (match.courtLabel ?? "").toLowerCase();
+      const venueLabel = (match.venueLabel ?? "").toLowerCase();
+      if (courtLabel !== courtNeedle && venueLabel !== courtNeedle) {
+        return false;
+      }
+    }
+
+    if (searchNeedle) {
+      const haystack = [
+        match.homeTeamName,
+        match.awayTeamName,
+        match.roundLabel ?? "",
+        match.courtLabel ?? "",
+        match.venueLabel ?? "",
+        match.stageName ?? "",
+        match.groupName ?? ""
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(searchNeedle)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  const filteredMatches = filtered.length;
+  if (limitFilter !== null) {
+    filtered = filtered.slice(0, limitFilter);
+  }
+
+  return {
+    filtered,
+    meta: {
+      totalMatches: matches.length,
+      filteredMatches,
+      availableCourts,
+      appliedFilters: {
+        status: statusFilter,
+        court: courtFilter,
+        q: searchFilter,
+        limit: limitFilter
+      }
+    }
+  };
+}
+
 async function decoratePublicScheduleRows(
   pool: Pool,
   matches: TournamentScheduleMatch[]
 ): Promise<TournamentScheduleMatch[]> {
-  const readinessByMatchId = await getReadinessForMatches(pool, matches.map((match) => ({
+  const allowedMatches = matches.filter((match) => classifyPublicScheduleBucket(match.status) !== null);
+  const readinessByMatchId = await getReadinessForMatches(pool, allowedMatches.map((match) => ({
     matchId: match.matchId,
     status: match.status
   })));
-  return matches.map((match) => {
+  return allowedMatches.map((match) => {
+    // Strip internal event sequence from public schedule payloads.
+    const { currentSeq: _omittedSeq, ...publicSafeMatch } = match;
     const readiness = readinessByMatchId.get(match.matchId);
-    if (!readiness?.authoritativeBaseline) return match;
+    if (!readiness?.authoritativeBaseline) return publicSafeMatch;
     const publicReadiness: PublicMatchReadiness = {
       home: {
         status: readiness.authoritativeBaseline.home.effective ? "READY" : "NOT_READY",
@@ -242,7 +354,7 @@ async function decoratePublicScheduleRows(
         initialized: readiness.authoritativeBaseline.away.initialized
       }
     };
-    return { ...match, publicReadiness };
+    return { ...publicSafeMatch, publicReadiness };
   });
 }
 
@@ -317,7 +429,7 @@ function toLiveDashboardMatch(match: TournamentScheduleMatch): LiveDashboardMatc
     gameClockRunning: match.gameClockRunning ?? false,
     shotClockRemainingMs: match.shotClockRemainingMs ?? 24000,
     shotClockRunning: match.shotClockRunning ?? false,
-    currentSeq: match.currentSeq,
+    currentSeq: match.currentSeq ?? 0,
     readiness: match.readiness ?? null,
     warnings,
     links: {

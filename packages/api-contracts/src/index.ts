@@ -698,7 +698,7 @@ export type TournamentScheduleMatch = {
   shotClockRunning?: boolean;
   homeScore: number;
   awayScore: number;
-  currentSeq: number;
+  currentSeq?: number;
   publicScoreboardPath: string;
   conflicts?: ScheduleConflictWarning[];
   operations?: MatchOperationLinks;
@@ -768,10 +768,32 @@ export type CourtOperationsResponse = {
   displayScreens: CourtOperationsDisplaySummary[];
 };
 
+export const publicScheduleQuerySchema = z.object({
+  status: z.enum(["ALL", "LIVE", "SCHEDULED", "FINAL"]).optional().default("ALL"),
+  court: z.string().trim().max(120).optional(),
+  q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional()
+});
+
+export type PublicScheduleQueryInput = z.infer<typeof publicScheduleQuerySchema>;
+
+export type PublicScheduleMeta = {
+  totalMatches: number;
+  filteredMatches: number;
+  availableCourts: string[];
+  appliedFilters: {
+    status: "ALL" | "LIVE" | "SCHEDULED" | "FINAL";
+    court: string | null;
+    q: string | null;
+    limit: number | null;
+  };
+};
+
 export type TournamentScheduleResponse = {
   tournament: TournamentSummary;
   matches: TournamentScheduleMatch[];
   generatedAt: string;
+  publicScheduleMeta?: PublicScheduleMeta;
 };
 
 export type LiveDashboardWarning = {

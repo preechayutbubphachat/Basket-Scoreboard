@@ -8,6 +8,7 @@ import {
   createTournamentMatchSchema,
   createTournamentSchema,
   postponeMatchSchema,
+  publicScheduleQuerySchema,
   tournamentDisplayThemeSchema,
   createVenueSchema,
   reasonCodes,
@@ -610,10 +611,23 @@ export function registerTournamentRoutes(
     };
   });
 
-  app.get<{ Params: { tournamentId: string } }>(
+  app.get<{
+    Params: { tournamentId: string };
+    Querystring: { status?: string; court?: string; q?: string; limit?: string };
+  }>(
     "/api/v1/public/tournaments/:tournamentId/schedule",
     async (request, reply) => {
-      const schedule = await getTournamentSchedule(pool, request.params.tournamentId, { publicOnly: true });
+      const parsedQuery = publicScheduleQuerySchema.safeParse(request.query ?? {});
+      if (!parsedQuery.success) {
+        return reply
+          .status(400)
+          .send(apiError(reasonCodes.VALIDATION_ERROR, "Invalid public schedule filter parameters"));
+      }
+
+      const schedule = await getTournamentSchedule(pool, request.params.tournamentId, {
+        publicOnly: true,
+        filters: parsedQuery.data
+      });
       if (!schedule) {
         return reply.status(404).send(apiError(reasonCodes.MATCH_NOT_FOUND, "Public tournament schedule was not found"));
       }

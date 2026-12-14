@@ -2,41 +2,102 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { getDefaultApiBaseUrl } from "../lib/apiClient";
 import { useArenaUi } from "./ArenaScoreShell";
 
-type ScheduleMatch = {
+export type PublicScheduleMatchItem = {
   matchId: string;
   matchCode?: string | null;
+  roundLabel?: string | null;
+  stageName?: string | null;
+  groupName?: string | null;
   status: string;
   scheduledAt?: string | null;
   homeTeamName?: string | null;
   awayTeamName?: string | null;
   homeScore?: number | null;
   awayScore?: number | null;
+  periodNumber?: number | null;
+  periodType?: string | null;
+  courtLabel?: string | null;
+  venueLabel?: string | null;
   courtName?: string | null;
   venueName?: string | null;
 };
 
-type ScheduleResponse = {
+export type PublicScheduleResponseData = {
   tournament: {
     tournamentId: string;
     name: string;
     season?: string | null;
     status: string;
   };
-  matches: ScheduleMatch[];
+  matches: PublicScheduleMatchItem[];
+  publicScheduleMeta?: {
+    totalMatches: number;
+    filteredMatches: number;
+    availableCourts: string[];
+  };
 };
 
-function classifyStatus(status: string): "live" | "finished" | "scheduled" {
-  const s = status.toUpperCase();
-  if (s === "LIVE" || s === "IN_PROGRESS" || s === "PAUSED") return "live";
-  if (s === "FINISHED" || s === "FINAL" || s === "COMPLETED") return "finished";
+export function classifyPublicScheduleStatus(status: string): "live" | "finished" | "scheduled" {
+  const s = status.trim().toUpperCase();
+  if (s === "LIVE" || s === "IN_PROGRESS" || s === "PAUSED" || s === "PERIOD_BREAK" || s === "TIMEOUT" || s === "OVERTIME") {
+    return "live";
+  }
+  if (s === "FINISHED" || s === "FINAL" || s === "COMPLETED") {
+    return "finished";
+  }
   return "scheduled";
 }
 
-export function ArenaTournamentSchedulePage({ tournamentId }: { tournamentId: string }) {
+export function shouldDisplayPublicScore(status: string): boolean {
+  const bucket = classifyPublicScheduleStatus(status);
+  return bucket === "live" || bucket === "finished";
+}
+
+export function formatPublicScheduleVenue(match: PublicScheduleMatchItem, lang: "th" | "en"): string {
+  const court = match.courtLabel?.trim() || match.courtName?.trim() || "";
+  const venue = match.venueLabel?.trim() || match.venueName?.trim() || "";
+  if (court && venue && court.toLowerCase() !== venue.toLowerCase()) {
+    return `${venue} • ${court}`;
+  }
+  if (court) return court;
+  if (venue) return venue;
+  return lang === "th" ? "รอระบุสนาม (Venue TBD)" : "Venue TBD";
+}
+
+export function formatPublicScheduleTime(scheduledAt: string | null | undefined, lang: "th" | "en"): string {
+  if (!scheduledAt) {
+    return lang === "th" ? "รอระบุเวลา (Time TBD)" : "Time TBD";
+  }
+  const parsed = new Date(scheduledAt);
+  if (Number.isNaN(parsed.getTime())) {
+    return lang === "th" ? "รอระบุเวลา (Time TBD)" : "Time TBD";
+  }
+  return parsed.toLocaleString(lang === "th" ? "th-TH" : "en-US", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+}
+
+export function formatPublicPeriodBadge(match: PublicScheduleMatchItem): string | null {
+  if (classifyPublicScheduleStatus(match.status) !== "live") return null;
+  if (typeof match.periodNumber !== "number" || match.periodNumber < 1) return null;
+  const isOt = match.periodType?.toUpperCase() === "OVERTIME" || match.periodNumber > 4;
+  return isOt ? `OT${Math.max(1, match.periodNumber - 4)}` : `Q${match.periodNumber}`;
+}
+
+export function ArenaTournamentSchedulePage({
+  tournamentId,
+  initialData
+}: {
+  tournamentId: string;
+  initialData?: PublicScheduleResponseData | null;
+}) {
   const { lang } = useArenaUi();
-  const [data, setData] = useState<ScheduleResponse | null>(null);
+  const [data, setData] = useState<PublicScheduleResponseData | null>(initialData ?? null);
   const [statusFilter, setStatusFilter] = useState<"all" | "live" | "scheduled" | "finished">("all");
-  const [loading, setLoading] = useState(true);
+  const [courtFilter, setCourtFilter] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
 
   const t = (th: string, en: string) => (lang === "th" ? th : en);
@@ -52,7 +113,7 @@ export function ArenaTournamentSchedulePage({ tournamentId }: { tournamentId: st
         setError(t("ไม่สามารถโหลดโปรแกรมการแข่งขันได้", "Could not load tournament schedule."));
         return;
       }
-      const json = (await res.json()) as { data?: ScheduleResponse };
+      const json = (await res.json()) as { data?: PublicScheduleResponseData };
       if (json.data) setData(json.data);
     } catch {
       setError(t("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ", "Network error loading schedule."));
@@ -62,16 +123,30 @@ export function ArenaTournamentSchedulePage({ tournamentId }: { tournamentId: st
   }, [tournamentId, lang]);
 
   useEffect(() => {
+    if (initialData) return;
     void loadSchedule();
-  }, [loadSchedule]);
+  }, [loadSchedule, initialData]);
 
   const matches = data?.matches ?? [];
+
+  const availableCourts = useMemo(() => {
+    if (data?.publicScheduleMeta?.availableCourts && data.publicScheduleMeta.availableCourts.length > 0) {
+      return data.publicScheduleMeta.availableCourts;
+    }
+    const set = new Set<string>();
+    for (const m of matches) {
+      const label = m.courtLabel?.trim() || m.venueLabel?.trim() || m.courtName?.trim() || m.venueName?.trim();
+      if (label) set.add(label);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [data, matches]);
+
   const counts = useMemo(() => {
     let live = 0;
     let scheduled = 0;
     let finished = 0;
     for (const m of matches) {
-      const c = classifyStatus(m.status);
+      const c = classifyPublicScheduleStatus(m.status);
       if (c === "live") live++;
       else if (c === "finished") finished++;
       else scheduled++;
@@ -79,10 +154,44 @@ export function ArenaTournamentSchedulePage({ tournamentId }: { tournamentId: st
     return { total: matches.length, live, scheduled, finished };
   }, [matches]);
 
-  const filtered = useMemo(
-    () => matches.filter((m) => statusFilter === "all" || classifyStatus(m.status) === statusFilter),
-    [matches, statusFilter]
-  );
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return matches.filter((m) => {
+      if (statusFilter !== "all" && classifyPublicScheduleStatus(m.status) !== statusFilter) {
+        return false;
+      }
+      if (courtFilter !== "ALL") {
+        const court = (m.courtLabel ?? m.courtName ?? "").trim();
+        const venue = (m.venueLabel ?? m.venueName ?? "").trim();
+        if (court !== courtFilter && venue !== courtFilter) {
+          return false;
+        }
+      }
+      if (q) {
+        const haystack = [
+          m.homeTeamName ?? "",
+          m.awayTeamName ?? "",
+          m.roundLabel ?? m.matchCode ?? "",
+          m.courtLabel ?? m.courtName ?? "",
+          m.venueLabel ?? m.venueName ?? "",
+          m.stageName ?? "",
+          m.groupName ?? ""
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [matches, statusFilter, courtFilter, searchQuery]);
+
+  const hasActiveFilter = statusFilter !== "all" || courtFilter !== "ALL" || searchQuery.trim().length > 0;
+
+  function resetFilters() {
+    setStatusFilter("all");
+    setCourtFilter("ALL");
+    setSearchQuery("");
+  }
 
   const filterOptions: Array<{ value: "all" | "live" | "scheduled" | "finished"; th: string; en: string }> = [
     { value: "all", th: "ทั้งหมด", en: "All" },
@@ -136,7 +245,7 @@ export function ArenaTournamentSchedulePage({ tournamentId }: { tournamentId: st
           </div>
         </div>
 
-        {error ? <p className="error">{error}</p> : null}
+        {error ? <p className="error" role="alert">{error}</p> : null}
 
         <section className="finora-kpi-section" aria-label={t("สถิติโปรแกรมการแข่งขัน", "Schedule Overview KPIs")}>
           <div className="finora-kpi-grid">
@@ -178,61 +287,127 @@ export function ArenaTournamentSchedulePage({ tournamentId }: { tournamentId: st
           </div>
         </section>
 
-        <div className="zenyvo-standings-filter-row" style={{ marginBottom: 16 }}>
-          <div className="finora-segment-track is-4col no-print" role="tablist">
-            <div
-              className="motion-segment-thumb"
-              aria-hidden="true"
-              style={{ transform: `translateX(${filterIdx * 100}%)` }}
-            />
-            {filterOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="tab"
-                aria-selected={statusFilter === opt.value}
-                className={`finora-segment-btn${statusFilter === opt.value ? " is-active" : ""}`}
-                onClick={() => setStatusFilter(opt.value)}
+        <div className="zenyvo-standings-filter-row" style={{ marginBottom: 16, gap: 12, flexWrap: "wrap" }}>
+          <div className="finora-filter-bar__left">
+            <div className="finora-segment-track is-4col no-print" role="tablist">
+              <div
+                className="motion-segment-thumb"
+                aria-hidden="true"
+                style={{ transform: `translateX(${filterIdx * 100}%)` }}
+              />
+              {filterOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={statusFilter === opt.value}
+                  className={`finora-segment-btn${statusFilter === opt.value ? " is-active" : ""}`}
+                  onClick={() => setStatusFilter(opt.value)}
+                >
+                  <span>{t(opt.th, opt.en)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mender-filter-bar-tools" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {availableCourts.length > 0 ? (
+              <select
+                aria-label={t("กรองตามสนาม", "Filter by court or venue")}
+                className="finora-filter-bar__search"
+                value={courtFilter}
+                onChange={(e) => setCourtFilter(e.target.value)}
+                style={{ minWidth: 150 }}
               >
-                <span>{t(opt.th, opt.en)}</span>
-              </button>
-            ))}
+                <option value="ALL">{t("ทุกสนาม", "All Courts")}</option>
+                {availableCourts.map((court) => (
+                  <option key={court} value={court}>
+                    {court}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <input
+              type="search"
+              className="finora-filter-bar__search"
+              aria-label={t("ค้นหาทีมหรือรอบการแข่งขัน", "Search teams or round")}
+              placeholder={t("ค้นหาทีม / รอบแข่ง...", "Search team or round...")}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <span className="mender-filter-count-pill">
+              {filtered.length} / {matches.length}
+            </span>
           </div>
         </div>
 
         {loading && !data ? (
           <p className="finora-kpi-sub">{t("กำลังโหลดโปรแกรมการแข่งขัน...", "Loading fixtures...")}</p>
         ) : filtered.length === 0 ? (
-          <p className="finora-kpi-sub">{t("ยังไม่มีแมตช์ในหมวดนี้", "No matches in this filter.")}</p>
+          <div className="finora-kpi-card" role="status" style={{ textAlign: "center", padding: "24px 16px" }}>
+            <p className="finora-kpi-sub" style={{ marginBottom: hasActiveFilter ? 12 : 0 }}>
+              {matches.length === 0
+                ? t("ยังไม่มีโปรแกรมการแข่งขันที่เผยแพร่สำหรับทัวร์นาเมนต์นี้", "No published fixtures are available for this tournament yet.")
+                : t("ไม่พบแมตช์ที่ตรงกับตัวกรองที่เลือก", "No matches match the selected filters.")}
+            </p>
+            {hasActiveFilter ? (
+              <button
+                type="button"
+                className="finora-header-cta is-secondary tactile-btn"
+                onClick={resetFilters}
+              >
+                {t("ล้างตัวกรอง", "Reset filters")}
+              </button>
+            ) : null}
+          </div>
         ) : (
           <div className="finora-kpi-grid">
-            {filtered.map((m) => (
-              <article key={m.matchId} className="finora-kpi-card motion-glass-interactive">
-                <div className="finora-kpi-card-top">
-                  <span className="finora-kpi-sub">{m.courtName || m.matchCode || "Court"}</span>
-                  <span className="finora-live-badge">{m.status}</span>
-                </div>
-                <strong style={{ fontSize: "1.02rem", margin: "6px 0" }}>
-                  {m.homeTeamName || "Home"} {m.homeScore ?? 0} — {m.awayScore ?? 0} {m.awayTeamName || "Away"}
-                </strong>
-                {m.scheduledAt ? (
-                  <p className="finora-kpi-sub">{new Date(m.scheduledAt).toLocaleString()}</p>
-                ) : null}
-                <div className="button-row" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                  <a className="finora-header-cta is-secondary tactile-btn" href={`/public/scoreboard/${m.matchId}`}>
-                    {t("จอคะแนน", "Scoreboard")}
-                  </a>
-                  <a className="finora-header-cta is-secondary tactile-btn" href={`/public/display/${m.matchId}`}>
-                    16:9
-                  </a>
-                  {classifyStatus(m.status) === "finished" ? (
-                    <a className="finora-header-cta is-primary tactile-btn" href={`/public/match-summary/${m.matchId}`}>
-                      {t("สรุปผล", "Summary")}
+            {filtered.map((m) => {
+              const showScore = shouldDisplayPublicScore(m.status);
+              const periodBadge = formatPublicPeriodBadge(m);
+              const venueText = formatPublicScheduleVenue(m, lang);
+              const timeText = formatPublicScheduleTime(m.scheduledAt, lang);
+              const roundText = m.roundLabel?.trim() || m.matchCode?.trim() || null;
+
+              return (
+                <article key={m.matchId} className="finora-kpi-card motion-glass-interactive">
+                  <div className="finora-kpi-card-top">
+                    <span className="finora-kpi-sub">
+                      {venueText}
+                      {roundText ? ` • ${roundText}` : ""}
+                    </span>
+                    <span className="finora-live-badge">
+                      {periodBadge ? `${m.status} • ${periodBadge}` : m.status}
+                    </span>
+                  </div>
+                  <strong style={{ fontSize: "1.02rem", margin: "6px 0", display: "block" }}>
+                    {showScore ? (
+                      <>
+                        {m.homeTeamName || "Home"} {m.homeScore ?? 0} — {m.awayScore ?? 0} {m.awayTeamName || "Away"}
+                      </>
+                    ) : (
+                      <>
+                        {m.homeTeamName || "Home"} vs {m.awayTeamName || "Away"}
+                      </>
+                    )}
+                  </strong>
+                  <p className="finora-kpi-sub">{timeText}</p>
+                  <div className="button-row" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                    <a className="finora-header-cta is-secondary tactile-btn" href={`/public/scoreboard/${encodeURIComponent(m.matchId)}`}>
+                      {t("จอคะแนน", "Scoreboard")}
                     </a>
-                  ) : null}
-                </div>
-              </article>
-            ))}
+                    <a className="finora-header-cta is-secondary tactile-btn" href={`/public/display/${encodeURIComponent(m.matchId)}`}>
+                      16:9
+                    </a>
+                    {classifyPublicScheduleStatus(m.status) === "finished" ? (
+                      <a className="finora-header-cta is-primary tactile-btn" href={`/public/match-summary/${encodeURIComponent(m.matchId)}`}>
+                        {t("สรุปผล", "Summary")}
+                      </a>
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>

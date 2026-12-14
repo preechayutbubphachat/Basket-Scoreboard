@@ -203,9 +203,13 @@ RM-15 = INTEGRATED
 RM-15-D1 = DISCOVERY COMPLETE (`docs/design/RM15_D1_GLOBAL_AUDIT_LOG_DISCOVERY.md`)
 RM-15-P1 = IMPLEMENTATION COMPLETE (Global Paginated Audit Search API & RFC 4180 CSV Export)
 RM-15-P2 = IMPLEMENTATION COMPLETE (Read-Only Global Audit Log Dashboard UI `/admin/audit-logs`)
-RM-16 = CURRENT
-RM-17 through RM-18 = PENDING
-Next safe step: RM-16-D1 - Tournament Standings Dashboard discovery and contract/visual gap audit
+RM-16 = INTEGRATED
+RM-16-D1 = DISCOVERY COMPLETE (`docs/design/RM16_D1_PUBLIC_SCHEDULE_DISCOVERY.md`)
+RM-16-P1 = IMPLEMENTATION COMPLETE (Public Schedule Allowlist Sanitization, Sequence Stripping & Query Filters API)
+RM-16-P2 = IMPLEMENTATION COMPLETE (ArenaTournamentSchedulePage Time/Venue TBD, No-Fake-Score, Court/Search Filters & Safe Empty States)
+RM-17 = CURRENT
+RM-18 = PENDING
+Next safe step: RM-17-D1 - Public Standings Dashboard discovery and contract/visual gap audit
 ```
 
 ## 6. Straight-Line Diagram
