@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { ReplayItem } from "../../packages/api-contracts/src";
 import {
+  buildReplayCsv,
   createReplayCursorState,
+  extractReplayCorrectionLinks,
+  extractReplayPeriodBookmarks,
   getReplayStateAtCursor,
   hasReplayMutationControls,
   jumpReplayCursor,
@@ -58,5 +61,54 @@ describe("RM12 read-only replay usability", () => {
     expect(replayBlock).not.toMatch(/api\.(post|put|patch|delete|create|update|save|send|dispatch)/i);
     expect(replayBlock).toContain("No replay events found for this filter.");
     expect(replayBlock).toContain("Loading replay timeline...");
+    expect(replayBlock).toContain("Export Replay CSV");
+  });
+
+  test("extracts period bookmarks, correction jump links, and builds deterministic read-only CSV", () => {
+    const richItems: ReplayItem[] = [
+      { ...item(1, { home: 2, away: 0 }), periodNumber: 1, periodType: "REGULATION" },
+      { ...item(2, { home: 4, away: 0 }), periodNumber: 1, periodType: "REGULATION" },
+      { ...item(3, { home: 4, away: 3 }), periodNumber: 2, periodType: "REGULATION" },
+      {
+        ...item(4, { home: 2, away: 3 }),
+        eventGroup: "CORRECTION",
+        eventType: "SCORE_REMOVED_BY_CORRECTION",
+        periodNumber: 2,
+        periodType: "REGULATION",
+        correctionDetails: {
+          correctedEventSeq: 1,
+          correctedEventType: "SCORE_ADDED",
+          correctionKind: "SCORE_REVERSAL",
+          reason: "Foot on line",
+          oldValue: null,
+          newValue: null,
+          delta: { teamSide: "HOME", points: -2 }
+        }
+      }
+    ];
+
+    expect(extractReplayPeriodBookmarks(richItems)).toEqual([
+      { key: "REGULATION-1", label: "Q1", periodNumber: 1, periodType: "REGULATION", firstSeq: 1 },
+      { key: "REGULATION-2", label: "Q2", periodNumber: 2, periodType: "REGULATION", firstSeq: 3 }
+    ]);
+
+    expect(extractReplayCorrectionLinks(richItems)).toEqual([
+      { correctionSeq: 4, correctedEventSeq: 1, title: "Event 4" }
+    ]);
+
+    const csv = buildReplayCsv({
+      matchId: "match-1",
+      status: "FINISHED",
+      currentSeq: 4,
+      homeTeamName: "Home",
+      awayTeamName: "Away",
+      group: "all",
+      limit: 300,
+      items: richItems,
+      generatedAt: "2026-12-14T00:00:00.000Z"
+    });
+    expect(csv.split("\n")).toHaveLength(5);
+    expect(csv).toContain("seq,group,eventType,period,teamSide");
+    expect(csv).toContain("4,CORRECTION,SCORE_REMOVED_BY_CORRECTION,Q2");
   });
 });

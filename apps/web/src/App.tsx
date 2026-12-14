@@ -203,6 +203,8 @@ import {
   createReplayCursorState,
   getReplayStateAtCursor,
   getReplayScoreAfterLabel,
+  buildReplayCsv,
+  extractReplayPeriodBookmarks,
   jumpReplayCursor,
   stepReplayCursor,
   type ReplayCursorState
@@ -6200,14 +6202,32 @@ function MatchReplayPage({ matchId, backHref }: { matchId: string; backHref: str
     setCursorState((current) => stepReplayCursor(current, direction, items.length));
   }
 
-  function jump() {
-    const result = jumpReplayCursor(items, cursorState, Number(jumpTarget));
+  const periodBookmarks = extractReplayPeriodBookmarks(items);
+
+  function jumpToSeq(targetSeq: number) {
+    const result = jumpReplayCursor(items, cursorState, targetSeq);
     if (result.error) {
       setMessage({ tone: "error", text: result.error, code: "INVALID_REPLAY_SEQUENCE" });
       return;
     }
     setMessage(null);
     setCursorState(result.state);
+  }
+
+  function jump() {
+    jumpToSeq(Number(jumpTarget));
+  }
+
+  function exportReplayCsv() {
+    if (!replay) return;
+    const csv = buildReplayCsv(replay);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `match-replay-${matchId}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -6220,6 +6240,7 @@ function MatchReplayPage({ matchId, backHref }: { matchId: string; backHref: str
           <a className="button-link secondary" href={backHref} onClick={(event) => { event.preventDefault(); navigate(backHref); }}>Back</a>
           <button type="button" onClick={() => void loadReplay(group)} disabled={loading}>{loading ? "Refreshing..." : "Refresh"}</button>
           <a className="button-link" href={buildOperatorMatchAuditLogLink(matchId)} onClick={(event) => { event.preventDefault(); navigate(buildOperatorMatchAuditLogLink(matchId)); }}>Open Audit Log</a>
+          <button type="button" onClick={exportReplayCsv} disabled={!replay || items.length === 0}>Export Replay CSV</button>
         </div>
         {message ? <Notice {...message} /> : null}
       </div>
@@ -6244,6 +6265,15 @@ function MatchReplayPage({ matchId, backHref }: { matchId: string; backHref: str
             <label>Jump to sequence <input inputMode="numeric" value={jumpTarget} onChange={(event) => setJumpTarget(event.target.value)} /></label>
             <button type="button" onClick={jump} disabled={!selected || jumpTarget.trim() === ""}>Jump</button>
           </div>
+          {periodBookmarks.length > 0 ? (
+            <div className="button-row" role="group" aria-label="Period jump bookmarks">
+              {periodBookmarks.map((bm) => (
+                <button key={bm.key} type="button" onClick={() => jumpToSeq(bm.firstSeq)}>
+                  Jump to {bm.label} (#{bm.firstSeq})
+                </button>
+              ))}
+            </div>
+          ) : null}
           {selected ? <p role="status">Viewing sequence {selected.seq}: {selected.title}</p> : null}
         </section>
       ) : null}
@@ -6255,7 +6285,7 @@ function MatchReplayPage({ matchId, backHref }: { matchId: string; backHref: str
       {loading ? <section className="panel"><p>Loading replay timeline...</p></section> : null}
       {!loading && replay && items.length === 0 ? <section className="panel"><p className="muted">No replay events found for this filter.</p></section> : null}
       {replay && items.length > 0 ? (
-        <section className="panel"><h2>Timeline</h2><div className="table-wrap"><table><thead><tr><th>Seq</th><th>Group</th><th>Time</th><th>Event</th><th>Detail</th><th>Score</th><th>Actor</th></tr></thead><tbody>{items.map((item, index) => <ReplayTimelineRow key={`${item.seq}-${item.eventType}`} item={item} replay={replay} selected={index === cursorState.cursor} onSelect={() => setCursorState({ cursor: index, playing: false })} />)}</tbody></table></div></section>
+        <section className="panel"><h2>Timeline</h2><div className="table-wrap"><table><thead><tr><th>Seq</th><th>Group</th><th>Time</th><th>Event</th><th>Detail</th><th>Score</th><th>Actor</th></tr></thead><tbody>{items.map((item, index) => <ReplayTimelineRow key={`${item.seq}-${item.eventType}`} item={item} replay={replay} selected={index === cursorState.cursor} onSelect={() => setCursorState({ cursor: index, playing: false })} onJumpToSeq={jumpToSeq} />)}</tbody></table></div></section>
       ) : null}
     </section>
   );
@@ -6265,12 +6295,14 @@ function ReplayTimelineRow({
   item,
   replay,
   selected,
-  onSelect
+  onSelect,
+  onJumpToSeq
 }: {
   item: ReplayItem;
   replay: MatchReplayResponse;
   selected: boolean;
   onSelect: () => void;
+  onJumpToSeq: (seq: number) => void;
 }) {
   const meta = buildReplayEventMeta(item);
   const scoreAfter = getReplayScoreAfterLabel(item, replay);
@@ -6287,7 +6319,16 @@ function ReplayTimelineRow({
       <td>
         <span>{meta.description}</span>
         {playerLabel ? <div className="muted">{playerLabel}</div> : null}
-        {correctionDetails.length > 0 ? <dl className="detail-list compact">{correctionDetails.map((detail) => <div key={detail}><dt>Correction</dt><dd>{detail}</dd></div>)}</dl> : null}
+        {correctionDetails.length > 0 ? (
+          <>
+            <dl className="detail-list compact">{correctionDetails.map((detail) => <div key={detail}><dt>Correction</dt><dd>{detail}</dd></div>)}</dl>
+            {typeof item.correctionDetails?.correctedEventSeq === "number" ? (
+              <button type="button" className="button-link" onClick={() => onJumpToSeq(item.correctionDetails!.correctedEventSeq!)}>
+                Jump to original #{item.correctionDetails.correctedEventSeq}
+              </button>
+            ) : null}
+          </>
+        ) : null}
       </td>
       <td>{scoreAfter ?? "-"}</td>
       <td>{item.actor?.role ?? "-"}</td>

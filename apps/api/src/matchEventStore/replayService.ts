@@ -2,6 +2,7 @@ import type { Pool, PoolConnection } from "mysql2/promise";
 import type {
   CorrectionDetail,
   MatchReplayResponse,
+  MatchReplayStateAtResponse,
   ReplayEventGroup,
   ReplayGroupFilter,
   ReplayItem
@@ -118,6 +119,8 @@ export async function getMatchReplayWithConnection(
     ? allItems.filter((item) => item.eventGroup === groupFilter)
     : allItems;
 
+  const correctionChainCount = allItems.filter((item) => item.eventGroup === "CORRECTION").length;
+
   return {
     matchId,
     status: projection.status,
@@ -126,7 +129,89 @@ export async function getMatchReplayWithConnection(
     awayTeamName: projection.awayTeamName ?? "AWAY",
     group: query.group,
     limit: query.limit,
+    totalEventCount: filteredItems.length,
+    correctionChainCount,
     items: filteredItems.slice(0, query.limit),
+    generatedAt: new Date().toISOString()
+  };
+}
+
+export async function getMatchStateAtSequence(options: {
+  pool: Pool;
+  matchId: string;
+  targetSeq: number;
+}): Promise<MatchReplayStateAtResponse | null> {
+  const connection = await options.pool.getConnection();
+  try {
+    return getMatchStateAtSequenceWithConnection(connection, options.matchId, options.targetSeq);
+  } finally {
+    connection.release();
+  }
+}
+
+export async function getMatchStateAtSequenceWithConnection(
+  connection: PoolConnection,
+  matchId: string,
+  targetSeq: number
+): Promise<MatchReplayStateAtResponse | null> {
+  const projection = await getScoreboardProjectionView(connection, matchId);
+  if (!projection) {
+    return null;
+  }
+
+  const allEvents = (await listMatchEvents(connection, matchId)).sort((a, b) => a.seqNo - b.seqNo);
+  const clampedSeq = Math.max(0, Math.min(targetSeq, projection.currentSeq));
+  const prefixEvents = allEvents.filter((event) => event.seqNo <= clampedSeq);
+
+  const rebuilt = rebuildTimeoutOpportunityProjection(matchId, prefixEvents);
+
+  let homeTeamFouls = 0;
+  let awayTeamFouls = 0;
+  for (const event of prefixEvents) {
+    const p = payloadRecord(event.payload);
+    const side = parseTeamSide(p.teamSide);
+    if (event.eventType === "PERIOD_STARTED" || event.eventType === "OVERTIME_STARTED") {
+      homeTeamFouls = 0;
+      awayTeamFouls = 0;
+    } else if (
+      event.eventType === "TEAM_FOUL_ADDED" ||
+      event.eventType === "PLAYER_FOUL_ADDED" ||
+      event.eventType === "HEAD_COACH_TECHNICAL_FOUL_RECORDED" ||
+      event.eventType === "BENCH_TECHNICAL_FOUL_RECORDED"
+    ) {
+      if (side === "HOME") homeTeamFouls += 1;
+      else if (side === "AWAY") awayTeamFouls += 1;
+    } else if (event.eventType === "TEAM_FOUL_CORRECTED" || event.eventType === "PLAYER_FOUL_CORRECTED") {
+      const delta = numberOrNull(payloadRecord(p.delta).fouls) ?? numberOrNull(p.delta) ?? 0;
+      if (side === "HOME") homeTeamFouls = Math.max(0, homeTeamFouls + delta);
+      else if (side === "AWAY") awayTeamFouls = Math.max(0, awayTeamFouls + delta);
+    }
+  }
+
+  const score = { home: 0, away: 0 };
+  const voided = collectVoidedConsequenceCorrections(prefixEvents);
+  const replayItems = prefixEvents.map((ev) => toReplayItem(ev, score, voided));
+  const eventAtSeq = replayItems.find((item) => item.seq === clampedSeq) ?? replayItems[replayItems.length - 1] ?? null;
+  const correctionChainCount = replayItems.filter((item) => item.eventGroup === "CORRECTION").length;
+
+  return {
+    matchId,
+    requestedSeq: targetSeq,
+    effectiveSeq: rebuilt.currentSeq,
+    currentSeq: projection.currentSeq,
+    status: rebuilt.status,
+    periodNumber: rebuilt.periodNumber,
+    periodType: rebuilt.periodType,
+    homeTeamName: projection.homeTeamName ?? "HOME",
+    awayTeamName: projection.awayTeamName ?? "AWAY",
+    homeScore: rebuilt.homeScore,
+    awayScore: rebuilt.awayScore,
+    homeTeamFouls,
+    awayTeamFouls,
+    gameClockMs: rebuilt.gameClock.remainingMs,
+    shotClockMs: rebuilt.shotClock.remainingMs,
+    eventAtSeq,
+    correctionChainCount,
     generatedAt: new Date().toISOString()
   };
 }

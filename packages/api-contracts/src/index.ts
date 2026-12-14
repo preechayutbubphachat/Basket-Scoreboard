@@ -452,7 +452,30 @@ export type MatchReplayResponse = {
   awayTeamName: string;
   group: ReplayGroupFilter;
   limit: number;
+  totalEventCount?: number;
+  correctionChainCount?: number;
   items: ReplayItem[];
+  generatedAt: string;
+};
+
+export type MatchReplayStateAtResponse = {
+  matchId: string;
+  requestedSeq: number;
+  effectiveSeq: number;
+  currentSeq: number;
+  status: string;
+  periodNumber: number;
+  periodType: string;
+  homeTeamName: string;
+  awayTeamName: string;
+  homeScore: number;
+  awayScore: number;
+  homeTeamFouls: number;
+  awayTeamFouls: number;
+  gameClockMs: number;
+  shotClockMs: number;
+  eventAtSeq: ReplayItem | null;
+  correctionChainCount: number;
   generatedAt: string;
 };
 

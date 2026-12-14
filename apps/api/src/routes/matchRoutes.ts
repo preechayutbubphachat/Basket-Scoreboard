@@ -77,7 +77,7 @@ import {
   listMatchEvents
 } from "../matchEventStore/repositories.js";
 import { getMatchSummary, getPublicMatchSummary } from "../matchEventStore/summaryService.js";
-import { getMatchReplay } from "../matchEventStore/replayService.js";
+import { getMatchReplay, getMatchStateAtSequence } from "../matchEventStore/replayService.js";
 import { getMatchAuditLog } from "../matchEventStore/auditLogService.js";
 import { getMatchSync } from "../matchEventStore/syncService.js";
 import { createOrReuseSmokeMatch } from "../smoke/smokeMatch.js";
@@ -328,6 +328,35 @@ export function registerMatchRoutes(
       }
 
       return replay;
+    }
+  );
+
+  app.get<{ Params: { matchId: string; seq: string } }>(
+    "/api/v1/matches/:matchId/replay/state-at/:seq",
+    {
+      preHandler: [
+        auth.requireAuth,
+        auth.requireProtectedRosterAccess((request) => (request.params as { matchId: string }).matchId)
+      ]
+    },
+    async (request, reply) => {
+      const parsedSeq = Number(request.params.seq);
+      if (!Number.isSafeInteger(parsedSeq) || parsedSeq < 0) {
+        return reply
+          .status(400)
+          .send(apiError(reasonCodes.VALIDATION_ERROR, "Sequence must be a non-negative integer"));
+      }
+      const stateAt = await getMatchStateAtSequence({
+        pool,
+        matchId: request.params.matchId,
+        targetSeq: parsedSeq
+      });
+      if (!stateAt) {
+        return reply
+          .status(404)
+          .send(apiError(reasonCodes.MATCH_NOT_FOUND, "Match replay state was not found"));
+      }
+      return stateAt;
     }
   );
 

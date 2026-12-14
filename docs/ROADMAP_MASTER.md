@@ -187,9 +187,13 @@ RM-11 = INTEGRATED
 RM-11-D1 = DISCOVERY COMPLETE (`docs/design/RM11_D1_MATCH_SUMMARY_DISCOVERY.md`)
 RM-11-P1 = IMPLEMENTATION COMPLETE (Period Breakdown Derivation & Public Sanitized Summary Endpoint)
 RM-11-P2 = IMPLEMENTATION COMPLETE (Protected Period Breakdown + CSV Export & Public `/public/match-summary/:matchId`)
-RM-12 = CURRENT
-RM-13 through RM-18 = PENDING
-Next safe step: RM-12-D1 - Historical Replay Dashboard discovery and contract/visual gap audit
+RM-12 = INTEGRATED
+RM-12-D1 = DISCOVERY COMPLETE (`docs/design/RM12_D1_HISTORICAL_REPLAY_DISCOVERY.md`)
+RM-12-P1 = IMPLEMENTATION COMPLETE (Deterministic State-at-Sequence API `GET /api/v1/matches/:matchId/replay/state-at/:seq` & Stream Totals)
+RM-12-P2 = IMPLEMENTATION COMPLETE (Period Quick-Jump Bookmarks, Clickable Correction Links & Read-Only Replay CSV Export)
+RM-13 = CURRENT
+RM-14 through RM-18 = PENDING
+Next safe step: RM-13-D1 - Admin Tournament Dashboard discovery and contract/visual gap audit
 ```
 
 ## 6. Straight-Line Diagram
