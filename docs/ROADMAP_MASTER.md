@@ -100,8 +100,8 @@ Use only these status values:
 | RM-07 | Timeout Dashboard | `INTEGRATED` |
 | RM-08 | Lineup / Roster Dashboard | `INTEGRATED` |
 | RM-09 | Match Pairing Dashboard | `INTEGRATED` |
-| RM-10 | Court Operations Dashboard | `CURRENT` |
-| RM-11 | Match Summary Dashboard | `PENDING` |
+| RM-10 | Court Operations Dashboard | `INTEGRATED` |
+| RM-11 | Match Summary Dashboard | `CURRENT` |
 | RM-12 | Historical Replay Dashboard | `PENDING` |
 | RM-13 | Admin Tournament Dashboard | `PENDING` |
 | RM-14 | Rule Profile Dashboard | `PENDING` |
@@ -179,11 +179,13 @@ RM-09 = INTEGRATED
 RM-09-D1 = DISCOVERY COMPLETE (`docs/design/RM09_D1_MATCH_PAIRING_DISCOVERY.md`)
 RM-09-P1 = IMPLEMENTATION COMPLETE (Guarded Pairing Edit, Postpone, Cancel API, Audit Trail & Team-Conflict Detection)
 RM-09-P2 = IMPLEMENTATION COMPLETE (Pairing Dashboard UI Actions & Officials/Roster/Lineup Quick Links)
-RM-10 = CURRENT
+RM-10 = INTEGRATED
 RM-10-D1 = DISCOVERY COMPLETE (`docs/design/RM10_D1_COURT_OPERATIONS_DISCOVERY.md`)
-RM-10-P1 = PENDING (READY FOR AUTHORIZATION: Court Operations Read Model & Guarded Court Update API)
-RM-11 through RM-18 = PENDING
-Next safe step: RM-10-P1 - Court Operations Read Model & Guarded Court Update API (no DB migration or event-model change required)
+RM-10-P1 = IMPLEMENTATION COMPLETE (Court Operations Read Model API & Guarded Court Update API)
+RM-10-P2 = IMPLEMENTATION COMPLETE (Court Operations Dashboard UI `/admin/courts`)
+RM-11 = CURRENT
+RM-12 through RM-18 = PENDING
+Next safe step: RM-11-D1 - Match Summary Dashboard discovery and contract/visual gap audit
 ```
 
 ## 6. Straight-Line Diagram
@@ -487,22 +489,15 @@ There is no parallel top-level path.
 
 ### RM-10 - Court Operations Dashboard
 
-- Current milestone state: `CURRENT`; `RM-10-D1` is `DISCOVERY COMPLETE` (`docs/design/RM10_D1_COURT_OPERATIONS_DISCOVERY.md`, baseline `ec68995`).
-- Objective: provide venue/court readiness, assignment timeline, staff/display health, and safe actions.
-- Visual target: `Court Dashboard.png`.
-- Intended roles: admin, venue manager if approved, match coordinator.
-- Current implementation state: `venues`, `courts`, `display_screens`, and `PATCH /api/v1/matches/:matchId/schedule` exist; dedicated Court Operations read model (`GET /api/v1/admin/courts/operations`), guarded court active toggle (`PATCH /api/v1/courts/:courtId`), and `/admin/courts` UI remain to be delivered in `RM-10-P1` and `RM-10-P2`.
-- Domain dependencies: venue, court, schedule, display screens, assignments, readiness.
-- API/socket dependencies: bounded `RM-10-P1` ADMIN endpoints (`GET /api/v1/admin/courts/operations`, `PATCH /api/v1/courts/:courtId`); hardware heartbeat remains honestly `NOT_INSTRUMENTED` (no fabricated telemetry).
-- Database dependencies: existing `venues`, `courts`, `matches`, `match_officials`, `display_screens`, and `audit_logs` tables (no migration required for P1/P2).
-- Security: ADMIN-only protected operational data; public display status must not leak device/session identifiers; court deactivation hard-blocked while a `LIVE` match is assigned.
-- Acceptance: real court cards/timeline/readiness, conflicts, safe assignment/reassignment actions, audit trail.
-- Tests: role denial, conflict states, live-match deactivation block, unassigned-court queue, responsive layout.
-- Production gate: real multi-court data verification.
-- Known blockers: none for `RM-10-P1`; ready for explicit start authorization.
-- Source requirements: venue operating policy (local/admin governed).
-- Next safe step: `RM-10-P1 - Court Operations Read Model & Guarded Court Update API`.
-- Next milestone: RM-11.
+- Current milestone state: `INTEGRATED`; `RM-10-D1`, `RM-10-P1`, and `RM-10-P2` completed on `2026-12-14`.
+- Delivery evidence:
+  - `RM-10-D1`: `docs/design/RM10_D1_COURT_OPERATIONS_DISCOVERY.md` (`4fa1e34`)
+  - `RM-10-P1`: Added ADMIN-only `GET /api/v1/admin/courts/operations` (`courtOperationsService.ts`) and ADMIN + CSRF `PATCH /api/v1/courts/:courtId` (`venueCourtService.ts` with `COURT_UPDATED` audit log and hard `409` block on deactivating a court with a `LIVE` match). Hardware heartbeat stays honestly `NOT_INSTRUMENTED`.
+  - `RM-10-P2`: Added `getCourtOperations` / `updateCourt` to `apiClient.ts`, created `AdminCourtOperationsPage.tsx`, and mounted `/admin/courts` behind `<ProtectedRoute requireAdmin>` with venue/court cards, live/upcoming timelines, unassigned-court inline assignment, court active toggle, and display-screen status.
+  - Tests: `tests/api/rm10-court-operations.test.ts` (2 tests), `tests/web/rm10-court-operations-ui.test.ts` (3 tests), full `npm test`, `npm run build`, `npm run build:single`, and event-store guard search passed.
+- Production gate: real multi-court data verification (separate from `INTEGRATED`).
+- Known blockers: none for `INTEGRATED` closure.
+- Next milestone: RM-11 (`CURRENT`).
 
 ### RM-11 - Match Summary Dashboard
 

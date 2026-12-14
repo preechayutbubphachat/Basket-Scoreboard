@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
-import type { Pool, RowDataPacket } from "mysql2/promise";
+import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import {
   reasonCodes,
   type CreateCourtRequest,
   type CreateVenueRequest,
   type ReasonCode,
+  type UpdateCourtRequest,
   type VenueCourt,
   type VenueSummary
 } from "@basket-scoreboard/api-contracts";
+import type { AuthenticatedUser } from "../auth/sessionAuth.js";
+import { insertAuditLog } from "../matchEventStore/auditRepository.js";
 
 type SetupResult<T> =
   | { ok: true; statusCode: number; value: T }
@@ -163,6 +166,103 @@ export async function createCourtSetup(
       label: input.label,
       displayName: input.displayName ?? null,
       active: true
+    }
+  };
+}
+
+export async function updateCourtSetup(
+  pool: Pool,
+  courtId: string,
+  input: UpdateCourtRequest,
+  actor: AuthenticatedUser
+): Promise<SetupResult<VenueCourt>> {
+  const [courtRows] = await pool.query<Array<RowDataPacket & {
+    court_id: string;
+    venue_id: string;
+    label: string;
+    display_name: string | null;
+    active: number | boolean;
+  }>>(
+    "SELECT court_id, venue_id, label, display_name, active FROM courts WHERE court_id = ? LIMIT 1",
+    [courtId]
+  );
+  const existing = courtRows[0];
+  if (!existing) {
+    return { ok: false, statusCode: 404, reasonCode: reasonCodes.MATCH_NOT_FOUND, message: "Court was not found" };
+  }
+
+  const nextActive = input.active !== undefined ? input.active : Boolean(existing.active);
+  if (!nextActive && Boolean(existing.active)) {
+    const [liveRows] = await pool.query<Array<RowDataPacket & { live_count: number | string }>>(
+      `SELECT COUNT(*) AS live_count
+       FROM matches
+       WHERE status = 'LIVE'
+         AND JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.courtId')) = ?`,
+      [courtId]
+    );
+    if (Number(liveRows[0]?.live_count ?? 0) > 0) {
+      return {
+        ok: false,
+        statusCode: 409,
+        reasonCode: reasonCodes.VALIDATION_ERROR,
+        message: "Cannot deactivate a court while a LIVE match is assigned to it"
+      };
+    }
+  }
+
+  const nextLabel = input.label ?? existing.label;
+  const nextDisplayName = input.displayName !== undefined ? input.displayName : existing.display_name;
+
+  try {
+    await pool.query(
+      "UPDATE courts SET label = ?, display_name = ?, active = ? WHERE court_id = ?",
+      [nextLabel, nextDisplayName, nextActive ? 1 : 0, courtId]
+    );
+  } catch (error) {
+    if (isDuplicateError(error)) {
+      return {
+        ok: false,
+        statusCode: 409,
+        reasonCode: reasonCodes.DB_CONSTRAINT_ERROR,
+        message: "Court label already exists for this venue"
+      };
+    }
+    throw error;
+  }
+
+  const poolWithConnection = pool as Pool & { getConnection?: Pool["getConnection"] };
+  const connection = typeof poolWithConnection.getConnection === "function"
+    ? await poolWithConnection.getConnection()
+    : pool as unknown as PoolConnection;
+  try {
+    await insertAuditLog(connection, {
+      entityType: "court",
+      entityId: courtId,
+      action: "COURT_UPDATED",
+      actorUserId: actor.userId,
+      actorRole: actor.role,
+      deviceId: actor.deviceId ?? "admin-web",
+      oldValue: { label: existing.label, displayName: existing.display_name, active: Boolean(existing.active) },
+      newValue: { label: nextLabel, displayName: nextDisplayName, active: nextActive },
+      reason: input.reason ?? null,
+      correlationId: randomUUID(),
+      causationId: null,
+      eventSeq: null
+    });
+  } finally {
+    if (typeof poolWithConnection.getConnection === "function") {
+      connection.release();
+    }
+  }
+
+  return {
+    ok: true,
+    statusCode: 200,
+    value: {
+      courtId: existing.court_id,
+      label: nextLabel,
+      displayName: nextDisplayName,
+      active: nextActive
     }
   };
 }

@@ -592,6 +592,56 @@ export type VenueListResponse = {
   venues: VenueSummary[];
 };
 
+export type CourtOperationsDisplaySummary = {
+  screenId: string;
+  screenSlug: string;
+  displayName: string;
+  tournamentId: string | null;
+  publicEnabled: boolean;
+  active: boolean;
+  activeSceneName: string | null;
+  activeSceneType: string | null;
+  heartbeatStatus: "NOT_INSTRUMENTED";
+};
+
+export type CourtOperationsCourtItem = {
+  courtId: string;
+  venueId: string;
+  venueName: string;
+  label: string;
+  displayName: string | null;
+  active: boolean;
+  status: "LIVE" | "SCHEDULED" | "IDLE" | "INACTIVE";
+  liveMatch: TournamentScheduleMatch | null;
+  upcomingMatches: TournamentScheduleMatch[];
+  conflictCount: number;
+};
+
+export type CourtOperationsVenueGroup = {
+  venueId: string;
+  name: string;
+  shortName: string | null;
+  address: string | null;
+  active: boolean;
+  courts: CourtOperationsCourtItem[];
+};
+
+export type CourtOperationsResponse = {
+  tournamentId: string | null;
+  generatedAt: string;
+  summary: {
+    venueCount: number;
+    courtCount: number;
+    activeCourtCount: number;
+    liveCourtCount: number;
+    conflictCount: number;
+    unassignedMatchCount: number;
+  };
+  venues: CourtOperationsVenueGroup[];
+  unassignedMatches: TournamentScheduleMatch[];
+  displayScreens: CourtOperationsDisplaySummary[];
+};
+
 export type TournamentScheduleResponse = {
   tournament: TournamentSummary;
   matches: TournamentScheduleMatch[];
@@ -1003,6 +1053,13 @@ export const createVenueSchema = z.object({
 export const createCourtSchema = z.object({
   label: z.string().trim().min(1).max(80),
   displayName: z.string().trim().min(1).max(120).nullable().optional()
+});
+
+export const updateCourtSchema = z.object({
+  label: z.string().trim().min(1).max(80).optional(),
+  displayName: z.string().trim().min(1).max(120).nullable().optional(),
+  active: z.boolean().optional(),
+  reason: z.string().trim().min(3).max(300).nullable().optional()
 });
 
 export const createTournamentMatchSchema = z.object({
@@ -1579,6 +1636,7 @@ export type CreateTournamentRequest = z.infer<typeof createTournamentSchema>;
 export type CreateTeamRequest = z.infer<typeof createTeamSchema>;
 export type CreateVenueRequest = z.infer<typeof createVenueSchema>;
 export type CreateCourtRequest = z.infer<typeof createCourtSchema>;
+export type UpdateCourtRequest = z.infer<typeof updateCourtSchema>;
 export type CreateTournamentMatchRequest = z.infer<typeof createTournamentMatchSchema>;
 export type UpdateMatchScheduleRequest = z.infer<typeof updateMatchScheduleSchema>;
 export type PostponeMatchRequest = z.infer<typeof postponeMatchSchema>;

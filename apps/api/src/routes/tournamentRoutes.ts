@@ -11,6 +11,7 @@ import {
   tournamentDisplayThemeSchema,
   createVenueSchema,
   reasonCodes,
+  updateCourtSchema,
   updateMatchScheduleSchema,
   type ReasonCode
 } from "@basket-scoreboard/api-contracts";
@@ -35,8 +36,10 @@ import {
 import {
   createCourtSetup,
   createVenueSetup,
-  listVenuesWithCourts
+  listVenuesWithCourts,
+  updateCourtSetup
 } from "../tournaments/venueCourtService.js";
+import { getCourtOperationsOverview } from "../tournaments/courtOperationsService.js";
 import {
   getTeamDisplayProfile,
   getTournamentDisplayTheme,
@@ -191,6 +194,54 @@ export function registerTournamentRoutes(
 
       const input = createCourtSchema.parse(request.body);
       const result = await createCourtSetup(pool, request.params.venueId, input);
+      if (!result.ok) {
+        return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
+      }
+
+      return reply.status(result.statusCode).send({
+        ok: true,
+        data: { court: result.value }
+      });
+    }
+  );
+
+  app.get<{ Querystring: { tournamentId?: string } }>(
+    "/api/v1/admin/courts/operations",
+    {
+      preHandler: [auth.requireAuth]
+    },
+    async (request, reply) => {
+      if (!requireAdmin(request, reply)) {
+        return;
+      }
+
+      const overview = await getCourtOperationsOverview(pool, {
+        tournamentId: request.query.tournamentId ?? null
+      });
+      return {
+        ok: true,
+        data: overview
+      };
+    }
+  );
+
+  app.patch<{ Params: { courtId: string } }>(
+    "/api/v1/courts/:courtId",
+    {
+      preHandler: [auth.requireAuth, auth.requireCsrf]
+    },
+    async (request, reply) => {
+      if (!requireAdmin(request, reply)) {
+        return;
+      }
+
+      const input = updateCourtSchema.parse(request.body);
+      const result = await updateCourtSetup(
+        pool,
+        request.params.courtId,
+        input,
+        request.user as AuthenticatedUser
+      );
       if (!result.ok) {
         return reply.status(result.statusCode).send(apiError(result.reasonCode, result.message));
       }

@@ -40,6 +40,7 @@ import { AuthProvider, useCurrentUser } from "./auth/AuthProvider";
 import { AuthenticatedDashboardShell, type AuthenticatedDashboardNavigationItem } from "./components/AuthenticatedDashboardShell";
 import { ClockWorkspace } from "./components/ClockWorkspace";
 import { LiveMatchShell } from "./components/LiveMatchShell";
+import { AdminCourtOperationsPage } from "./components/AdminCourtOperationsPage";
 import { ScoreWorkspace } from "./components/ScoreWorkspace";
 import { buildScoreWorkspaceFacts } from "./lib/scoreWorkspaceFacts";
 import { ScoreCorrectionWorkspace } from "./components/ScoreCorrectionWorkspace";
@@ -355,6 +356,7 @@ type Route =
   | { name: "admin-tournament-display-theme"; tournamentId: string }
   | { name: "admin-team-display-profile"; teamId: string }
   | { name: "admin-match-display-theme"; matchId: string }
+  | { name: "admin-courts" }
   | { name: "admin-display-screens" }
   | { name: "admin-display-screen-new" }
   | { name: "admin-display-screen-detail"; screenId: string }
@@ -540,6 +542,7 @@ function parseRoute(pathname: string): Route {
   if (pathname === "/admin") return { name: "admin" };
   if (pathname === "/admin/matches") return { name: "admin-matches" };
   if (pathname === "/admin/tournaments") return { name: "admin-tournaments" };
+  if (pathname === "/admin/courts") return { name: "admin-courts" };
   if (pathname === "/admin/display-screens") return { name: "admin-display-screens" };
   if (pathname === "/admin/display-screens/new") return { name: "admin-display-screen-new" };
   if (pathname === "/operator/matches") return { name: "operator-matches" };
@@ -811,6 +814,11 @@ function AdminHome() {
       <p>
         <a href="/admin/tournaments" onClick={(event) => { event.preventDefault(); navigate("/admin/tournaments"); }}>
           Browse tournaments
+        </a>
+      </p>
+      <p>
+        <a href="/admin/courts" onClick={(event) => { event.preventDefault(); navigate("/admin/courts"); }}>
+          Court operations dashboard
         </a>
       </p>
       <p>
@@ -1936,6 +1944,11 @@ function AdminMatchDisplayThemePage({ matchId }: { matchId: string }) {
       </div>
     </section>
   );
+}
+
+function AdminCourtOperationsRoute() {
+  const { api } = useCurrentUser();
+  return <AdminCourtOperationsPage api={api} navigate={navigate} />;
 }
 
 function AdminDisplayScreensPage() {
@@ -8013,6 +8026,12 @@ function RoutedApp({ route }: { route: Route }) {
         return (
           <ProtectedRoute requireAdmin>
             <AdminMatchDisplayThemePage matchId={route.matchId} />
+          </ProtectedRoute>
+        );
+      case "admin-courts":
+        return (
+          <ProtectedRoute requireAdmin>
+            <AdminCourtOperationsRoute />
           </ProtectedRoute>
         );
       case "admin-display-screens":

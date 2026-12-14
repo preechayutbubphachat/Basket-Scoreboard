@@ -7,6 +7,7 @@ import type {
   CorrectionEligibleEventsResponse,
   CreateCourtRequest,
   CancelMatchRequest,
+  CourtOperationsResponse,
   CreateDisplaySceneInput,
   CreateDisplayScreenInput,
   CreateTeamRequest,
@@ -27,6 +28,7 @@ import type {
   MatchReplayResponse,
   MatchRosterPlayer,
   PostponeMatchRequest,
+  UpdateCourtRequest,
   UpdateMatchScheduleRequest,
   MatchRostersResponse,
   MatchSummaryResponse,
@@ -327,6 +329,18 @@ export function createApiClient(options: { baseUrl?: string; fetchImpl?: FetchLi
     async createCourt(venueId: string, input: CreateCourtRequest) {
       const data = await request<{ court: VenueCourt }>(`/venues/${encodeURIComponent(venueId)}/courts`, {
         method: "POST",
+        body: JSON.stringify(input)
+      });
+      return data.court;
+    },
+    async getCourtOperations(tournamentId?: string) {
+      const query = tournamentId ? `?tournamentId=${encodeURIComponent(tournamentId)}` : "";
+      const data = await request<CourtOperationsResponse>(`/admin/courts/operations${query}`);
+      return data;
+    },
+    async updateCourt(courtId: string, input: UpdateCourtRequest) {
+      const data = await request<{ court: VenueCourt }>(`/courts/${encodeURIComponent(courtId)}`, {
+        method: "PATCH",
         body: JSON.stringify(input)
       });
       return data.court;
