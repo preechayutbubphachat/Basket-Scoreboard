@@ -47,6 +47,9 @@ import { ArenaScoreHomePage } from "./components/ArenaScoreHomePage";
 import { ArenaUserProfilePage } from "./components/ArenaUserProfilePage";
 import { ArenaFinancePage } from "./components/ArenaFinancePage";
 import { ArenaPublicTournamentsPage } from "./components/ArenaPublicTournamentsPage";
+import { ArenaTournamentSchedulePage } from "./components/ArenaTournamentSchedulePage";
+import { ArenaTournamentStandingsPage } from "./components/ArenaTournamentStandingsPage";
+import { ArenaLoginPage } from "./components/ArenaLoginPage";
 import { ScoreWorkspace } from "./components/ScoreWorkspace";
 import { buildScoreWorkspaceFacts } from "./lib/scoreWorkspaceFacts";
 import { ScoreCorrectionWorkspace } from "./components/ScoreCorrectionWorkspace";
@@ -8063,7 +8066,7 @@ function RoutedApp({ route }: { route: Route }) {
   const content = useMemo(() => {
     switch (route.name) {
       case "login":
-        return <LoginPage />;
+        return <ArenaLoginPage />;
       case "admin":
         return (
           <ProtectedRoute requireAdmin>
@@ -8272,13 +8275,13 @@ function RoutedApp({ route }: { route: Route }) {
       case "public-tournaments":
         return <ArenaPublicTournamentsPage />;
       case "public-tournament-schedule":
-        return <PublicTournamentSchedulePage tournamentId={route.tournamentId} />;
+        return <ArenaTournamentSchedulePage tournamentId={route.tournamentId} />;
       case "public-tournament-standings":
-        return <PublicTournamentStandingsPage tournamentId={route.tournamentId} />;
+        return <ArenaTournamentStandingsPage tournamentId={route.tournamentId} />;
       case "unauthorized":
         return <UnauthorizedPage />;
       case "public-standings":
-        return <ArenaScoreHomePage initialTab="standings" />;
+        return <ArenaTournamentStandingsPage />;
       case "sponsors":
         return <ArenaScoreHomePage initialTab="sponsors" />;
       case "donations":

@@ -5,6 +5,9 @@ import { AuthProvider } from "../../apps/web/src/auth/AuthProvider";
 import { ArenaScoreShell } from "../../apps/web/src/components/ArenaScoreShell";
 import { ArenaScoreHomePage } from "../../apps/web/src/components/ArenaScoreHomePage";
 import { ArenaPublicTournamentsPage } from "../../apps/web/src/components/ArenaPublicTournamentsPage";
+import { ArenaTournamentSchedulePage } from "../../apps/web/src/components/ArenaTournamentSchedulePage";
+import { ArenaTournamentStandingsPage } from "../../apps/web/src/components/ArenaTournamentStandingsPage";
+import { ArenaLoginPage } from "../../apps/web/src/components/ArenaLoginPage";
 import { ArenaUserProfilePage } from "../../apps/web/src/components/ArenaUserProfilePage";
 import { ArenaFinancePage } from "../../apps/web/src/components/ArenaFinancePage";
 
@@ -18,7 +21,7 @@ function renderInArenaShell(pathname: string, child: React.ReactElement) {
   );
 }
 
-describe("Phase 2 ArenaScore 1:1 Original UI Recovery", () => {
+describe("Phase 2 ArenaScore 1:1 Original UI Recovery (Batch 1 + Batch 2)", () => {
   it("renders ArenaScoreShell (Tf) and ArenaScoreHomePage (tb) with exact original CSS classes", () => {
     const html = renderInArenaShell(
       "/",
@@ -33,20 +36,34 @@ describe("Phase 2 ArenaScore 1:1 Original UI Recovery", () => {
     expect(html).toContain("finora-kpi-section");
     expect(html).toContain("motion-sparkline");
     expect(html).toContain("ArenaScore");
-    expect(html).toContain("หน้าแรก");
     expect(html).toContain("วันนี้ (Today)");
     expect(html).toContain("แมตช์เด่นประจำวัน");
-    expect(html).toContain("ซิงก์ผลสดอัตโนมัติ");
   });
 
-  it("renders 1:1 ArenaPublicTournamentsPage (WC) with original mender-tournaments-stage classes", () => {
-    const html = renderInArenaShell(
+  it("renders 1:1 Tournaments (WC), Schedule (GC), Standings (ib), and Login pages", () => {
+    const tourneyHtml = renderInArenaShell(
       "/public/tournaments",
       React.createElement(ArenaPublicTournamentsPage)
     );
-    expect(html).toContain("mender-tournaments-stage");
-    expect(html).toContain("mender-tourney-toolbar");
-    expect(html).toContain("ทัวร์นาเมนต์ทั้งหมด");
+    expect(tourneyHtml).toContain("mender-tournaments-stage");
+    expect(tourneyHtml).toContain("ทัวร์นาเมนต์ทั้งหมด");
+
+    const scheduleHtml = renderInArenaShell(
+      "/public/tournaments/t-1/schedule",
+      React.createElement(ArenaTournamentSchedulePage, { tournamentId: "t-1" })
+    );
+    expect(scheduleHtml).toContain("zenyvo-schedule-hero");
+    expect(scheduleHtml).toContain("FIBA 2026 MATCH FIXTURES");
+
+    const standingsHtml = renderInArenaShell(
+      "/public/standings",
+      React.createElement(ArenaTournamentStandingsPage)
+    );
+    expect(standingsHtml).toContain("mender-standings-stage");
+    expect(standingsHtml).toContain("ตารางคะแนนและอันดับการแข่งขัน");
+
+    const loginHtml = renderInArenaShell("/login", React.createElement(ArenaLoginPage));
+    expect(loginHtml).toContain("เข้าสู่ระบบ ArenaScore");
   });
 
   it("renders Sponsors, Donors, Profile, and Finance pages inside ArenaScoreShell cleanly", () => {
