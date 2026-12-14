@@ -41,6 +41,7 @@ import { AuthenticatedDashboardShell, type AuthenticatedDashboardNavigationItem 
 import { ClockWorkspace } from "./components/ClockWorkspace";
 import { LiveMatchShell } from "./components/LiveMatchShell";
 import { AdminCourtOperationsPage } from "./components/AdminCourtOperationsPage";
+import { AdminTournamentDashboardPanel } from "./components/AdminTournamentDashboardPanel";
 import { PublicMatchSummaryPage } from "./components/PublicMatchSummaryPage";
 import { ArenaScoreShell } from "./components/ArenaScoreShell";
 import { ArenaScoreHomePage } from "./components/ArenaScoreHomePage";
@@ -1034,6 +1035,7 @@ function AdminTournamentsPage() {
   return (
     <section className="panel">
       <h1>Tournaments</h1>
+      <AdminTournamentDashboardPanel onStatusUpdated={() => void loadTournaments()} />
       <p className="muted">Create tournament containers and review schedules using projection state.</p>
       {message ? <Notice {...message} /> : null}
       <form className="stacked-form" onSubmit={(event) => void handleCreateTournament(event)}>

@@ -13,6 +13,7 @@ import {
   reasonCodes,
   updateCourtSchema,
   updateMatchScheduleSchema,
+  updateTournamentStatusSchema,
   type ReasonCode
 } from "@basket-scoreboard/api-contracts";
 import type { AuthenticatedUser } from "../auth/sessionAuth.js";
@@ -41,6 +42,10 @@ import {
 } from "../tournaments/venueCourtService.js";
 import { getCourtOperationsOverview } from "../tournaments/courtOperationsService.js";
 import {
+  getAdminTournamentDashboardOverview,
+  updateTournamentStatusGuarded
+} from "../tournaments/adminTournamentDashboardService.js";
+import {
   getTeamDisplayProfile,
   getTournamentDisplayTheme,
   saveTeamDisplayProfile,
@@ -57,12 +62,66 @@ export function registerTournamentRoutes(
 ) {
   function requireAdmin(request: FastifyRequest, reply: FastifyReply) {
     const user = request.user as AuthenticatedUser;
-    if (user.role !== "ADMIN") {
+    if (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN") {
       void reply.status(403).send(apiError(reasonCodes.FORBIDDEN, "Admin role is required"));
       return false;
     }
     return true;
   }
+
+  app.get(
+    "/api/v1/admin/tournaments/overview",
+    {
+      preHandler: [auth.requireAuth]
+    },
+    async (request, reply) => {
+      if (!requireAdmin(request, reply)) {
+        return;
+      }
+
+      return {
+        ok: true,
+        data: await getAdminTournamentDashboardOverview(pool)
+      };
+    }
+  );
+
+  app.patch<{ Params: { tournamentId: string } }>(
+    "/api/v1/admin/tournaments/:tournamentId/status",
+    {
+      preHandler: [auth.requireAuth, auth.requireCsrf]
+    },
+    async (request, reply) => {
+      if (!requireAdmin(request, reply)) {
+        return;
+      }
+
+      const parsed = updateTournamentStatusSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply
+          .status(400)
+          .send(apiError(reasonCodes.VALIDATION_ERROR, "Valid status and reason (min 3 chars) are required"));
+      }
+
+      const result = await updateTournamentStatusGuarded(
+        pool,
+        request.params.tournamentId,
+        parsed.data,
+        request.user as AuthenticatedUser
+      );
+
+      if (!result.ok) {
+        return reply
+          .status(result.statusCode)
+          .send(apiError(reasonCodes.VALIDATION_ERROR, result.message));
+      }
+
+      return {
+        ok: true,
+        data: result.tournament
+      };
+    }
+  );
 
   app.get(
     "/api/v1/tournaments",

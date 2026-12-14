@@ -2290,3 +2290,51 @@ export const reviewDonationSchema = z.object({
   note: z.string().max(500).optional()
 });
 export type ReviewDonationInput = z.infer<typeof reviewDonationSchema>;
+
+/* --------------------------------------------------------------------------
+   RM-13 Admin Tournament Dashboard Contracts
+   -------------------------------------------------------------------------- */
+export const updateTournamentStatusSchema = z
+  .object({
+    status: z.enum(["DRAFT", "ACTIVE", "COMPLETED", "ARCHIVED"]),
+    reason: z.string().trim().min(3, "Reason must be at least 3 characters").max(500)
+  })
+  .strict();
+
+export type UpdateTournamentStatusInput = z.infer<typeof updateTournamentStatusSchema>;
+
+export type AdminTournamentAuditItem = {
+  auditId: string;
+  entityType: string;
+  entityId: string;
+  action: string;
+  actorRole: string | null;
+  reason: string | null;
+  createdAt: string;
+};
+
+export type AdminTournamentOverviewResponse = {
+  metrics: {
+    totalTournaments: number;
+    activeTournaments: number;
+    draftTournaments: number;
+    completedTournaments: number;
+    totalMatches: number;
+    liveMatches: number;
+    scheduledMatches: number;
+    finishedMatches: number;
+    totalTeams: number;
+    totalVenues: number;
+    totalCourts: number;
+  };
+  tournaments: Array<{
+    tournamentId: string;
+    name: string;
+    status: string;
+    matchCount: number;
+    liveMatchCount: number;
+    finishedMatchCount: number;
+  }>;
+  recentAuditActivity: AdminTournamentAuditItem[];
+  generatedAt: string;
+};
