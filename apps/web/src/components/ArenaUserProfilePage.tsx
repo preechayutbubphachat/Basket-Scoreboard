@@ -69,6 +69,8 @@ export function ArenaUserProfilePage() {
   const [durationHours, setDurationHours] = useState("24");
   const [reqMsg, setReqMsg] = useState<string | null>(null);
 
+  const t = (th: string, en: string) => (lang === "th" ? th : en);
+
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -77,7 +79,7 @@ export function ArenaUserProfilePage() {
         credentials: "include"
       });
       if (!res.ok) {
-        setError(lang === "th" ? "ไม่สามารถโหลดข้อมูลโปรไฟล์ได้" : "Failed to load profile dashboard.");
+        setError(t("ไม่สามารถโหลดข้อมูลโปรไฟล์ได้", "Failed to load profile dashboard."));
         return;
       }
       const json = (await res.json()) as { data?: DashboardData };
@@ -86,7 +88,7 @@ export function ArenaUserProfilePage() {
         setDisplayName(json.data.profile.displayName);
       }
     } catch {
-      setError(lang === "th" ? "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ" : "Network error loading dashboard.");
+      setError(t("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ", "Network error loading dashboard."));
     } finally {
       setLoading(false);
     }
@@ -109,10 +111,10 @@ export function ArenaUserProfilePage() {
       body: JSON.stringify({ displayName: displayName.trim() })
     });
     if (res.ok) {
-      setProfileMsg(lang === "th" ? "บันทึกชื่อที่แสดงเรียบร้อย" : "Display name updated.");
+      setProfileMsg(t("บันทึกชื่อที่แสดงเรียบร้อย", "Display name updated."));
       void loadDashboard();
     } else {
-      setProfileMsg(lang === "th" ? "ไม่สามารถอัปเดตชื่อได้" : "Failed to update display name.");
+      setProfileMsg(t("ไม่สามารถอัปเดตชื่อได้", "Failed to update display name."));
     }
   }
 
@@ -134,10 +136,10 @@ export function ArenaUserProfilePage() {
     });
     if (res.ok) {
       setReason("");
-      setReqMsg(lang === "th" ? "ส่งคำขอสิทธิ์เรียบร้อยแล้ว" : "Permission request submitted.");
+      setReqMsg(t("ส่งคำขอสิทธิ์เรียบร้อยแล้ว", "Permission request submitted."));
       void loadDashboard();
     } else {
-      setReqMsg(lang === "th" ? "ส่งคำขอสิทธิ์ไม่สำเร็จ" : "Could not submit permission request.");
+      setReqMsg(t("ส่งคำขอสิทธิ์ไม่สำเร็จ", "Could not submit permission request."));
     }
   }
 
@@ -158,225 +160,232 @@ export function ArenaUserProfilePage() {
 
   if (loading) {
     return (
-      <section className="arena-section-card">
-        <p className="arena-command-sub">
-          {lang === "th" ? "กำลังโหลดแดชบอร์ดส่วนตัว..." : "Loading your ArenaScore dashboard..."}
-        </p>
-      </section>
+      <div className="finora-home-stage">
+        <section className="panel">
+          <p className="finora-kpi-sub">
+            {t("กำลังโหลดแดชบอร์ดส่วนตัว...", "Loading your ArenaScore dashboard...")}
+          </p>
+        </section>
+      </div>
     );
   }
 
   if (error || !dashboard) {
     return (
-      <section className="arena-section-card">
-        <p>{error ?? "Dashboard unavailable"}</p>
-      </section>
+      <div className="finora-home-stage">
+        <section className="panel">
+          <p className="error">{error ?? "Dashboard unavailable"}</p>
+        </section>
+      </div>
     );
   }
 
   const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
 
   return (
-    <>
-      <h1 className="arena-page-title">
-        {lang === "th" ? "โปรไฟล์และสถิติส่วนตัว" : "My Profile & Stats"}
-      </h1>
-
-      <section className="arena-kpi-grid">
-        <article className="arena-kpi-card">
-          <div className="arena-kpi-head">
-            <span>{lang === "th" ? "แมตช์ที่ลงเล่น" : "Matches Played"}</span>
-            <span>🏀</span>
-          </div>
-          <div className="arena-kpi-value arena-kpi-value--emerald">
-            {dashboard.personalStats.overall.matchesPlayed}
-          </div>
-          <span className="arena-command-sub">
-            {lang === "th"
-              ? `จากทั้งหมด ${dashboard.personalStats.overall.totalMatches} แมตช์`
-              : `of ${dashboard.personalStats.overall.totalMatches} total`}
-          </span>
-        </article>
-
-        <article className="arena-kpi-card">
-          <div className="arena-kpi-head">
-            <span>{lang === "th" ? "คะแนนรวม" : "Total Points"}</span>
-            <span>🔥</span>
-          </div>
-          <div className="arena-kpi-value arena-kpi-value--cyan">
-            {dashboard.personalStats.overall.totalPoints}
-          </div>
-          <span className="arena-command-sub">
-            PPG: {dashboard.personalStats.overall.ppg}
-          </span>
-        </article>
-
-        <article className="arena-kpi-card">
-          <div className="arena-kpi-head">
-            <span>{lang === "th" ? "ฟาวล์รวม" : "Total Fouls"}</span>
-            <span>🟨</span>
-          </div>
-          <div className="arena-kpi-value">{dashboard.personalStats.overall.totalFouls}</div>
-          <span className="arena-command-sub">{lang === "th" ? "บันทึกจาก Event Store" : "Event-sourced"}</span>
-        </article>
-
-        <article className="arena-kpi-card">
-          <div className="arena-kpi-head">
-            <span>{lang === "th" ? "บทบาทในระบบ" : "Roles"}</span>
-            <span>🛡️</span>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-            {dashboard.roles.map((r) => (
-              <span key={r} className="arena-badge">
-                {r}
-              </span>
-            ))}
-          </div>
-        </article>
-      </section>
-
-      {dashboard.systemSummary ? (
-        <section className="arena-section-card">
-          <h3>{lang === "th" ? "ภาพรวมระบบ (Admin Summary)" : "System Overview (Admin)"}</h3>
-          <div className="arena-kpi-grid">
-            <div className="arena-item-card">
-              <span className="arena-command-sub">{lang === "th" ? "ทัวร์นาเมนต์" : "Tournaments"}</span>
-              <strong>{dashboard.systemSummary.totalTournaments}</strong>
+    <div className="finora-home-stage">
+      <div className="zenyvo-home-container">
+        <section className="finora-kpi-section">
+          <div className="finora-kpi-header motion-stagger-enter">
+            <div>
+              <div className="finora-kpi-header-title-row">
+                <h2 className="finora-kpi-header-title">
+                  {dashboard.profile.displayName}
+                </h2>
+                <span className="finora-live-badge">
+                  <span className="motion-live-dot" aria-hidden="true" />
+                  <span>{dashboard.roles.join(" · ")}</span>
+                </span>
+              </div>
+              <p className="finora-kpi-header-sub">
+                {dashboard.profile.email ?? "—"} · {dashboard.profile.username ?? "—"}
+              </p>
             </div>
-            <div className="arena-item-card">
-              <span className="arena-command-sub">{lang === "th" ? "ทีมทั้งหมด" : "Teams"}</span>
-              <strong>{dashboard.systemSummary.totalTeams}</strong>
+            <div className="finora-kpi-header-actions">
+              <a className="finora-header-cta is-secondary tactile-btn" href="/public/tournaments">
+                <span>{t("ดูทัวร์นาเมนต์", "Tournaments")}</span>
+              </a>
+              {isSuperAdmin || dashboard.roles.includes("ADMIN") ? (
+                <a className="finora-header-cta is-primary tactile-btn" href="/finance">
+                  <span>{t("จัดการการเงิน", "Finance")}</span>
+                </a>
+              ) : null}
             </div>
-            <div className="arena-item-card">
-              <span className="arena-command-sub">{lang === "th" ? "แมตช์ที่รอ/กำลังแข่ง" : "Active Matches"}</span>
-              <strong>{dashboard.systemSummary.activeMatches}</strong>
-            </div>
-            <div className="arena-item-card">
-              <span className="arena-command-sub">{lang === "th" ? "ผู้ใช้งาน Active" : "Active Users"}</span>
-              <strong>{dashboard.systemSummary.totalUsers}</strong>
-            </div>
+          </div>
+
+          <div className="finora-kpi-grid">
+            <article className="finora-kpi-card motion-glass-interactive">
+              <div className="finora-kpi-card-top">
+                <span className="finora-kpi-label">{t("แมตช์ที่ลงเล่น", "Matches Played")}</span>
+                <span className="finora-kpi-icon" aria-hidden="true">🏀</span>
+              </div>
+              <p className="finora-kpi-value tone-emerald">
+                {dashboard.personalStats.overall.matchesPlayed}
+              </p>
+              <p className="finora-kpi-sub">
+                {t(
+                  `จากทั้งหมด ${dashboard.personalStats.overall.totalMatches} แมตช์`,
+                  `of ${dashboard.personalStats.overall.totalMatches} total`
+                )}
+              </p>
+            </article>
+
+            <article className="finora-kpi-card motion-glass-interactive">
+              <div className="finora-kpi-card-top">
+                <span className="finora-kpi-label">{t("คะแนนรวม", "Total Points")}</span>
+                <span className="finora-kpi-icon" aria-hidden="true">🔥</span>
+              </div>
+              <p className="finora-kpi-value tone-cyan">
+                {dashboard.personalStats.overall.totalPoints}
+              </p>
+              <p className="finora-kpi-sub">PPG: {dashboard.personalStats.overall.ppg}</p>
+            </article>
+
+            <article className="finora-kpi-card motion-glass-interactive">
+              <div className="finora-kpi-card-top">
+                <span className="finora-kpi-label">{t("ฟาวล์รวม", "Total Fouls")}</span>
+                <span className="finora-kpi-icon" aria-hidden="true">🟨</span>
+              </div>
+              <p className="finora-kpi-value">{dashboard.personalStats.overall.totalFouls}</p>
+              <p className="finora-kpi-sub">{t("บันทึกจาก Event Store", "Event-sourced")}</p>
+            </article>
+
+            <article className="finora-kpi-card motion-glass-interactive">
+              <div className="finora-kpi-card-top">
+                <span className="finora-kpi-label">{t("ทีมที่สังกัด", "Teams")}</span>
+                <span className="finora-kpi-icon" aria-hidden="true">🛡️</span>
+              </div>
+              <p className="finora-kpi-value tone-sky">{dashboard.teams.length}</p>
+              <p className="finora-kpi-sub">{t("รายการที่ลงทะเบียน", "Registered squads")}</p>
+            </article>
           </div>
         </section>
-      ) : null}
 
-      <section className="arena-section-card">
-        <h3>{lang === "th" ? "ข้อมูลบัญชีผู้ใช้" : "Account Details"}</h3>
-        <form onSubmit={onSaveName} style={{ display: "grid", gap: 10, maxWidth: 460 }}>
-          <label>
-            <span className="arena-command-sub">{lang === "th" ? "ชื่อที่แสดง" : "Display Name"}</span>
-            <input
-              className="arena-input"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              disabled={!dashboard.profileEditable}
-              required
-            />
-          </label>
-          <div className="arena-command-sub">
-            Email: {dashboard.profile.email ?? "—"} · Username: {dashboard.profile.username ?? "—"}
-          </div>
-          {dashboard.profileEditable ? (
-            <div>
-              <button type="submit" className="arena-cta-btn">
-                {lang === "th" ? "บันทึกชื่อ" : "Save Profile"}
-              </button>
+        {dashboard.systemSummary ? (
+          <section className="panel">
+            <h3>{t("ภาพรวมระบบ (Admin Summary)", "System Overview (Admin)")}</h3>
+            <div className="finora-kpi-grid">
+              <div className="finora-kpi-card">
+                <span className="finora-kpi-label">{t("ทัวร์นาเมนต์", "Tournaments")}</span>
+                <p className="finora-kpi-value tone-emerald">{dashboard.systemSummary.totalTournaments}</p>
+              </div>
+              <div className="finora-kpi-card">
+                <span className="finora-kpi-label">{t("ทีมทั้งหมด", "Teams")}</span>
+                <p className="finora-kpi-value">{dashboard.systemSummary.totalTeams}</p>
+              </div>
+              <div className="finora-kpi-card">
+                <span className="finora-kpi-label">{t("แมตช์ที่รอ/กำลังแข่ง", "Active Matches")}</span>
+                <p className="finora-kpi-value tone-cyan">{dashboard.systemSummary.activeMatches}</p>
+              </div>
+              <div className="finora-kpi-card">
+                <span className="finora-kpi-label">{t("ผู้ใช้งาน Active", "Active Users")}</span>
+                <p className="finora-kpi-value tone-sky">{dashboard.systemSummary.totalUsers}</p>
+              </div>
             </div>
-          ) : null}
-          {profileMsg ? <p className="arena-command-sub">{profileMsg}</p> : null}
-        </form>
-      </section>
-
-      <section className="arena-section-card">
-        <h3>
-          {isSuperAdmin
-            ? lang === "th"
-              ? "คำขอสิทธิ์ชั่วคราวที่รออนุมัติ (Super Admin)"
-              : "Pending Permission Requests"
-            : lang === "th"
-              ? "ขอสิทธิ์เข้าถึงโมดูลพิเศษชั่วคราว"
-              : "Request Temporary Module Permission"}
-        </h3>
-
-        {!isSuperAdmin ? (
-          <form onSubmit={onRequestPermission} style={{ display: "grid", gap: 10, maxWidth: 460, marginBottom: 16 }}>
-            <select
-              className="arena-select"
-              value={moduleCode}
-              onChange={(e) => setModuleCode(e.target.value)}
-            >
-              <option value="finance.manage">finance.manage — จัดการรายรับ-รายจ่าย</option>
-              <option value="donation.manage">donation.manage — จัดการสปอนเซอร์ & บริจาค</option>
-              <option value="match.override">match.override — ปรับแก้แมตช์ฉุกเฉิน</option>
-              <option value="staff.manage">staff.manage — จัดการเจ้าหน้าที่สนาม</option>
-            </select>
-            <input
-              className="arena-input"
-              placeholder={lang === "th" ? "เหตุผลการขอสิทธิ์" : "Reason for access"}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              required
-            />
-            <input
-              className="arena-input"
-              type="number"
-              min={1}
-              max={720}
-              value={durationHours}
-              onChange={(e) => setDurationHours(e.target.value)}
-            />
-            <div>
-              <button type="submit" className="arena-cta-btn">
-                {lang === "th" ? "ส่งคำขอสิทธิ์" : "Submit Request"}
-              </button>
-            </div>
-            {reqMsg ? <p className="arena-command-sub">{reqMsg}</p> : null}
-          </form>
+          </section>
         ) : null}
 
-        {dashboard.requests.length === 0 ? (
-          <p className="arena-command-sub">
-            {lang === "th" ? "ไม่มีรายการคำขอสิทธิ์" : "No permission requests."}
-          </p>
-        ) : (
-          <table className="arena-table">
-            <thead>
-              <tr>
-                <th>Module</th>
-                <th>{lang === "th" ? "เหตุผล" : "Reason"}</th>
-                <th>{lang === "th" ? "สถานะ" : "Status"}</th>
-                {isSuperAdmin ? <th>{lang === "th" ? "อนุมัติ" : "Action"}</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {dashboard.requests.map((r) => (
-                <tr key={r.requestId}>
-                  <td><code>{r.moduleCode}</code></td>
-                  <td>{r.reason}</td>
-                  <td><span className="arena-badge">{r.status}</span></td>
-                  {isSuperAdmin ? (
-                    <td style={{ display: "flex", gap: 6 }}>
-                      <button
-                        type="button"
-                        className="arena-cta-btn"
-                        onClick={() => void onReviewRequest(r.requestId, "APPROVED")}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        className="arena-ghost-btn"
-                        onClick={() => void onReviewRequest(r.requestId, "REJECTED")}
-                      >
-                        Reject
-                      </button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </>
+        <section className="panel">
+          <h3>{t("แก้ไขข้อมูลบัญชีผู้ใช้", "Edit Account Profile")}</h3>
+          <form onSubmit={onSaveName} className="form-grid" style={{ maxWidth: 460 }}>
+            <label>
+              <span className="finora-kpi-sub">{t("ชื่อที่แสดง", "Display Name")}</span>
+              <input
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                disabled={!dashboard.profileEditable}
+                required
+              />
+            </label>
+            {dashboard.profileEditable ? (
+              <button type="submit" className="finora-header-cta is-primary tactile-btn">
+                {t("บันทึกชื่อ", "Save Profile")}
+              </button>
+            ) : null}
+            {profileMsg ? <p className="finora-kpi-sub">{profileMsg}</p> : null}
+          </form>
+        </section>
+
+        <section className="panel">
+          <h3>
+            {isSuperAdmin
+              ? t("คำขอสิทธิ์ชั่วคราวที่รออนุมัติ (Super Admin)", "Pending Permission Requests")
+              : t("ขอสิทธิ์เข้าถึงโมดูลพิเศษชั่วคราว", "Request Temporary Module Permission")}
+          </h3>
+
+          {!isSuperAdmin ? (
+            <form onSubmit={onRequestPermission} className="form-grid" style={{ maxWidth: 480, marginBottom: 18 }}>
+              <select value={moduleCode} onChange={(e) => setModuleCode(e.target.value)}>
+                <option value="finance.manage">finance.manage — จัดการรายรับ-รายจ่าย</option>
+                <option value="donation.manage">donation.manage — จัดการสปอนเซอร์ & บริจาค</option>
+                <option value="match.override">match.override — ปรับแก้แมตช์ฉุกเฉิน</option>
+                <option value="staff.manage">staff.manage — จัดการเจ้าหน้าที่สนาม</option>
+              </select>
+              <input
+                placeholder={t("เหตุผลการขอสิทธิ์", "Reason for access")}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                required
+              />
+              <input
+                type="number"
+                min={1}
+                max={720}
+                value={durationHours}
+                onChange={(e) => setDurationHours(e.target.value)}
+              />
+              <button type="submit" className="finora-header-cta is-primary tactile-btn">
+                {t("ส่งคำขอสิทธิ์", "Submit Request")}
+              </button>
+              {reqMsg ? <p className="finora-kpi-sub">{reqMsg}</p> : null}
+            </form>
+          ) : null}
+
+          {dashboard.requests.length === 0 ? (
+            <p className="finora-kpi-sub">{t("ไม่มีรายการคำขอสิทธิ์", "No permission requests.")}</p>
+          ) : (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Module</th>
+                    <th>{t("เหตุผล", "Reason")}</th>
+                    <th>{t("สถานะ", "Status")}</th>
+                    {isSuperAdmin ? <th>{t("อนุมัติ", "Action")}</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {dashboard.requests.map((r) => (
+                    <tr key={r.requestId}>
+                      <td><code>{r.moduleCode}</code></td>
+                      <td>{r.reason}</td>
+                      <td><span className="finora-live-badge">{r.status}</span></td>
+                      {isSuperAdmin ? (
+                        <td style={{ display: "flex", gap: 8 }}>
+                          <button
+                            type="button"
+                            className="finora-header-cta is-primary tactile-btn"
+                            onClick={() => void onReviewRequest(r.requestId, "APPROVED")}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            className="finora-header-cta is-secondary tactile-btn"
+                            onClick={() => void onReviewRequest(r.requestId, "REJECTED")}
+                          >
+                            Reject
+                          </button>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }

@@ -36,6 +36,7 @@ export function ArenaFinancePage() {
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
+  const t = (th: string, en: string) => (lang === "th" ? th : en);
   const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
 
   const loadFinance = useCallback(async () => {
@@ -48,9 +49,10 @@ export function ArenaFinancePage() {
       ]);
       if (sumRes.status === 403 || listRes.status === 403) {
         setError(
-          lang === "th"
-            ? "ต้องใช้สิทธิ์ SUPER_ADMIN หรือได้รับอนุมัติโมดูล finance.manage (ขอสิทธิ์ได้ที่หน้าโปรไฟล์)"
-            : "Requires SUPER_ADMIN or an active finance.manage grant (request access in Profile)."
+          t(
+            "ต้องใช้สิทธิ์ SUPER_ADMIN หรือได้รับอนุมัติโมดูล finance.manage (ขอสิทธิ์ได้ที่หน้าโปรไฟล์)",
+            "Requires SUPER_ADMIN or an active finance.manage grant (request access in Profile)."
+          )
         );
         return;
       }
@@ -91,10 +93,10 @@ export function ArenaFinancePage() {
     if (res.ok) {
       setAmount("");
       setDescription("");
-      setNotice(lang === "th" ? "บันทึกรายการการเงินเรียบร้อย" : "Finance entry recorded.");
+      setNotice(t("บันทึกรายการการเงินเรียบร้อย", "Finance entry recorded."));
       void loadFinance();
     } else {
-      setNotice(lang === "th" ? "ไม่สามารถบันทึกรายการได้" : "Failed to record finance entry.");
+      setNotice(t("ไม่สามารถบันทึกรายการได้", "Failed to record finance entry."));
     }
   }
 
@@ -111,162 +113,179 @@ export function ArenaFinancePage() {
   }
 
   return (
-    <>
-      <h1 className="arena-page-title">
-        {lang === "th" ? "การเงินและบัญชีทัวร์นาเมนต์" : "Tournament Finance & Ledger"}
-      </h1>
+    <div className="finora-home-stage">
+      <div className="zenyvo-home-container">
+        <div className="finora-kpi-header motion-stagger-enter">
+          <div>
+            <div className="finora-kpi-header-title-row">
+              <h2 className="finora-kpi-header-title">
+                {t("การเงินและบัญชีทัวร์นาเมนต์", "Tournament Finance & Ledger")}
+              </h2>
+              <span className="finora-live-badge">
+                <span className="motion-live-dot" aria-hidden="true" />
+                <span>{t("ระบบบัญชีโปร่งใส", "Audited Ledger")}</span>
+              </span>
+            </div>
+            <p className="finora-kpi-header-sub">
+              {t(
+                "สรุปรายรับ-รายจ่าย เงินสนับสนุน และตรวจสอบอนุมัติรายการโดย Super Admin",
+                "Income, expenses, sponsor funds, and Super Admin review ledger."
+              )}
+            </p>
+          </div>
+          <div className="finora-kpi-header-actions">
+            <a className="finora-header-cta is-secondary tactile-btn" href="/sponsors">
+              <span>{t("ผู้สนับสนุน", "Sponsors")}</span>
+            </a>
+            <a className="finora-header-cta is-secondary tactile-btn" href="/donations">
+              <span>{t("ทำเนียบผู้บริจาค", "Donors")}</span>
+            </a>
+          </div>
+        </div>
 
-      {loading ? (
-        <section className="arena-section-card">
-          <p className="arena-command-sub">{lang === "th" ? "กำลังโหลดข้อมูลการเงิน..." : "Loading finance ledger..."}</p>
-        </section>
-      ) : error ? (
-        <section className="arena-section-card">
-          <p>{error}</p>
-          <a className="arena-cta-btn" href="/profile">
-            {lang === "th" ? "ไปหน้าขอสิทธิ์ชั่วคราว" : "Go to Profile Permission Request"}
-          </a>
-        </section>
-      ) : (
-        <>
-          {summary ? (
-            <section className="arena-kpi-grid">
-              <article className="arena-kpi-card">
-                <div className="arena-kpi-head">
-                  <span>{lang === "th" ? "รายรับรวม" : "Total Income"}</span>
-                  <span>💚</span>
-                </div>
-                <div className="arena-kpi-value arena-kpi-value--emerald">
-                  ฿{summary.totalIncome.toLocaleString()}
-                </div>
-              </article>
-              <article className="arena-kpi-card">
-                <div className="arena-kpi-head">
-                  <span>{lang === "th" ? "รายจ่ายรวม" : "Total Expense"}</span>
-                  <span>🧾</span>
-                </div>
-                <div className="arena-kpi-value">฿{summary.totalExpense.toLocaleString()}</div>
-              </article>
-              <article className="arena-kpi-card">
-                <div className="arena-kpi-head">
-                  <span>{lang === "th" ? "ยอดคงเหลือสุทธิ" : "Net Balance"}</span>
-                  <span>💰</span>
-                </div>
-                <div className="arena-kpi-value arena-kpi-value--cyan">
-                  ฿{summary.netBalance.toLocaleString()}
-                </div>
-              </article>
-              <article className="arena-kpi-card">
-                <div className="arena-kpi-head">
-                  <span>{lang === "th" ? "จำนวนรายการ" : "Entries"}</span>
-                  <span>📑</span>
-                </div>
-                <div className="arena-kpi-value">{summary.entryCount}</div>
-              </article>
-            </section>
-          ) : null}
+        {loading ? (
+          <section className="panel">
+            <p className="finora-kpi-sub">{t("กำลังโหลดข้อมูลการเงิน...", "Loading finance ledger...")}</p>
+          </section>
+        ) : error ? (
+          <section className="panel">
+            <p className="error">{error}</p>
+            <a className="finora-header-cta is-primary tactile-btn" href="/profile">
+              {t("ไปหน้าขอสิทธิ์ชั่วคราว", "Go to Profile Permission Request")}
+            </a>
+          </section>
+        ) : (
+          <>
+            {summary ? (
+              <section className="finora-kpi-section">
+                <div className="finora-kpi-grid">
+                  <article className="finora-kpi-card motion-glass-interactive">
+                    <div className="finora-kpi-card-top">
+                      <span className="finora-kpi-label">{t("รายรับรวม", "Total Income")}</span>
+                      <span className="finora-kpi-icon" aria-hidden="true">💚</span>
+                    </div>
+                    <p className="finora-kpi-value tone-emerald">
+                      ฿{summary.totalIncome.toLocaleString()}
+                    </p>
+                  </article>
 
-          <section className="arena-section-card">
-            <h3>{lang === "th" ? "บันทึกรายรับ-รายจ่ายใหม่" : "Record Finance Entry"}</h3>
-            <form onSubmit={onCreateEntry} style={{ display: "grid", gap: 10, maxWidth: 520 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <select
-                  className="arena-select"
-                  value={type}
-                  onChange={(e) => setType(e.target.value as "INCOME" | "EXPENSE")}
-                >
-                  <option value="INCOME">INCOME — รายรับ</option>
-                  <option value="EXPENSE">EXPENSE — รายจ่าย</option>
-                </select>
-                <select
-                  className="arena-select"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                >
-                  <option value="TEAM_FEE">TEAM_FEE</option>
-                  <option value="SPONSOR_FUND">SPONSOR_FUND</option>
-                  <option value="DONATION">DONATION</option>
-                  <option value="VENUE_RENTAL">VENUE_RENTAL</option>
-                  <option value="REFEREE_PAY">REFEREE_PAY</option>
-                  <option value="EQUIPMENT">EQUIPMENT</option>
-                  <option value="OTHER">OTHER</option>
-                </select>
-              </div>
-              <input
-                className="arena-input"
-                type="number"
-                min={1}
-                placeholder={lang === "th" ? "จำนวนเงิน (บาท)" : "Amount (THB)"}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-              />
-              <input
-                className="arena-input"
-                placeholder={lang === "th" ? "รายละเอียดรายการ" : "Description"}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                required
-              />
-              <div>
-                <button type="submit" className="arena-cta-btn">
-                  {lang === "th" ? "บันทึกรายการ" : "Save Entry"}
+                  <article className="finora-kpi-card motion-glass-interactive">
+                    <div className="finora-kpi-card-top">
+                      <span className="finora-kpi-label">{t("รายจ่ายรวม", "Total Expense")}</span>
+                      <span className="finora-kpi-icon" aria-hidden="true">🧾</span>
+                    </div>
+                    <p className="finora-kpi-value">฿{summary.totalExpense.toLocaleString()}</p>
+                  </article>
+
+                  <article className="finora-kpi-card motion-glass-interactive">
+                    <div className="finora-kpi-card-top">
+                      <span className="finora-kpi-label">{t("ยอดคงเหลือสุทธิ", "Net Balance")}</span>
+                      <span className="finora-kpi-icon" aria-hidden="true">💰</span>
+                    </div>
+                    <p className="finora-kpi-value tone-cyan">
+                      ฿{summary.netBalance.toLocaleString()}
+                    </p>
+                  </article>
+
+                  <article className="finora-kpi-card motion-glass-interactive">
+                    <div className="finora-kpi-card-top">
+                      <span className="finora-kpi-label">{t("จำนวนรายการ", "Entries")}</span>
+                      <span className="finora-kpi-icon" aria-hidden="true">📑</span>
+                    </div>
+                    <p className="finora-kpi-value tone-sky">{summary.entryCount}</p>
+                  </article>
+                </div>
+              </section>
+            ) : null}
+
+            <section className="panel">
+              <h3>{t("บันทึกรายรับ-รายจ่ายใหม่", "Record Finance Entry")}</h3>
+              <form onSubmit={onCreateEntry} className="form-grid" style={{ maxWidth: 520 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <select value={type} onChange={(e) => setType(e.target.value as "INCOME" | "EXPENSE")}>
+                    <option value="INCOME">INCOME — รายรับ</option>
+                    <option value="EXPENSE">EXPENSE — รายจ่าย</option>
+                  </select>
+                  <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                    <option value="TEAM_FEE">TEAM_FEE</option>
+                    <option value="SPONSOR_FUND">SPONSOR_FUND</option>
+                    <option value="DONATION">DONATION</option>
+                    <option value="VENUE_RENTAL">VENUE_RENTAL</option>
+                    <option value="REFEREE_PAY">REFEREE_PAY</option>
+                    <option value="EQUIPMENT">EQUIPMENT</option>
+                    <option value="OTHER">OTHER</option>
+                  </select>
+                </div>
+                <input
+                  type="number"
+                  min={1}
+                  placeholder={t("จำนวนเงิน (บาท)", "Amount (THB)")}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  required
+                />
+                <input
+                  placeholder={t("รายละเอียดรายการ", "Description")}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  required
+                />
+                <button type="submit" className="finora-header-cta is-primary tactile-btn">
+                  {t("บันทึกรายการ", "Save Entry")}
                 </button>
-              </div>
-              {notice ? <p className="arena-command-sub">{notice}</p> : null}
-            </form>
-          </section>
+                {notice ? <p className="finora-kpi-sub">{notice}</p> : null}
+              </form>
+            </section>
 
-          <section className="arena-section-card">
-            <h3>{lang === "th" ? "รายการบัญชีทั้งหมด" : "Ledger Entries"}</h3>
-            <table className="arena-table">
-              <thead>
-                <tr>
-                  <th>{lang === "th" ? "ประเภท" : "Type"}</th>
-                  <th>{lang === "th" ? "หมวดหมู่" : "Category"}</th>
-                  <th>{lang === "th" ? "รายละเอียด" : "Description"}</th>
-                  <th>{lang === "th" ? "ยอดเงิน" : "Amount"}</th>
-                  <th>{lang === "th" ? "สถานะ" : "Status"}</th>
-                  {isSuperAdmin ? <th>{lang === "th" ? "ตรวจสอบ" : "Review"}</th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((e) => (
-                  <tr key={e.id}>
-                    <td>
-                      <span className={`arena-badge ${e.type === "EXPENSE" ? "arena-badge--amber" : ""}`}>
-                        {e.type}
-                      </span>
-                    </td>
-                    <td>{e.category}</td>
-                    <td>{e.description}</td>
-                    <td>฿{e.amount.toLocaleString()}</td>
-                    <td><span className="arena-badge">{e.status}</span></td>
-                    {isSuperAdmin ? (
-                      <td style={{ display: "flex", gap: 6 }}>
-                        <button
-                          type="button"
-                          className="arena-cta-btn"
-                          onClick={() => void onReviewEntry(e.id, "APPROVE")}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          className="arena-ghost-btn"
-                          onClick={() => void onReviewEntry(e.id, "REJECT")}
-                        >
-                          Reject
-                        </button>
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        </>
-      )}
-    </>
+            <section className="panel">
+              <h3>{t("รายการบัญชีทั้งหมด", "Ledger Entries")}</h3>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("ประเภท", "Type")}</th>
+                      <th>{t("หมวดหมู่", "Category")}</th>
+                      <th>{t("รายละเอียด", "Description")}</th>
+                      <th>{t("ยอดเงิน", "Amount")}</th>
+                      <th>{t("สถานะ", "Status")}</th>
+                      {isSuperAdmin ? <th>{t("ตรวจสอบ", "Review")}</th> : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entries.map((e) => (
+                      <tr key={e.id}>
+                        <td><span className="finora-live-badge">{e.type}</span></td>
+                        <td>{e.category}</td>
+                        <td>{e.description}</td>
+                        <td>฿{e.amount.toLocaleString()}</td>
+                        <td><span className="finora-live-badge">{e.status}</span></td>
+                        {isSuperAdmin ? (
+                          <td style={{ display: "flex", gap: 8 }}>
+                            <button
+                              type="button"
+                              className="finora-header-cta is-primary tactile-btn"
+                              onClick={() => void onReviewEntry(e.id, "APPROVE")}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              className="finora-header-cta is-secondary tactile-btn"
+                              onClick={() => void onReviewEntry(e.id, "REJECT")}
+                            >
+                              Reject
+                            </button>
+                          </td>
+                        ) : null}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
