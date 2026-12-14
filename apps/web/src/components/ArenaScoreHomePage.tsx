@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCurrentUser } from "../auth/AuthProvider";
 import { getDefaultApiBaseUrl } from "../lib/apiClient";
 import { useArenaUi } from "./ArenaScoreShell";
 
@@ -16,6 +17,9 @@ type PublicTournament = {
   name: string;
   season?: string | null;
   status: string;
+  matchCount?: number;
+  liveMatchCount?: number;
+  finishedMatchCount?: number;
 };
 
 type PublicScheduleMatch = {
@@ -71,6 +75,7 @@ function isLive(status: string) {
 }
 
 export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: ArenaHomeTab }) {
+  const { currentUser } = useCurrentUser();
   const { lang, theme, toggleTheme } = useArenaUi();
   const [activeTab, setActiveTab] = useState<ArenaHomeTab>(initialTab);
   const [bannerOpen, setBannerOpen] = useState(true);
@@ -85,6 +90,8 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
   const [donationPurposeTh, setDonationPurposeTh] = useState("");
   const [donationNotice, setDonationNotice] = useState<string | null>(null);
   const [submittingDonation, setSubmittingDonation] = useState(false);
+
+  const t = (th: string, en: string) => (lang === "th" ? th : en);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -121,19 +128,18 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
 
         if (!cancelled) setTournaments(loadedTournaments);
 
-        // Fetch schedules for up to 8 tournaments to build real-time KPI & match lists
         const scheduleResults = await Promise.all(
-          loadedTournaments.slice(0, 8).map(async (t) => {
+          loadedTournaments.slice(0, 8).map(async (item) => {
             try {
               const r = await fetch(
-                `${base}/public/tournaments/${encodeURIComponent(t.tournamentId)}/schedule`
+                `${base}/public/tournaments/${encodeURIComponent(item.tournamentId)}/schedule`
               );
               if (!r.ok) return [] as PublicScheduleMatch[];
               const json = (await r.json()) as { data?: { matches?: PublicScheduleMatch[] } };
               return (json.data?.matches ?? []).map((m) => ({
                 ...m,
-                tournamentId: t.tournamentId,
-                tournamentName: t.name
+                tournamentId: item.tournamentId,
+                tournamentName: item.name
               }));
             } catch {
               return [] as PublicScheduleMatch[];
@@ -177,14 +183,18 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
     return matches;
   }, [activeTab, matches]);
 
+  const isStaff =
+    currentUser &&
+    [currentUser.role, ...(currentUser.roles ?? [])].some((r) =>
+      ["SUPER_ADMIN", "ADMIN", "REFEREE", "SCORER"].includes(r)
+    );
+
   async function onSubmitDonation(event: FormEvent) {
     event.preventDefault();
     setDonationNotice(null);
     const amountNum = Number(donationAmount);
     if (!donorNameTh.trim() || !donationPurposeTh.trim() || !Number.isFinite(amountNum) || amountNum <= 0) {
-      setDonationNotice(
-        lang === "th" ? "กรุณากรอกชื่อผู้บริจาค ยอดเงิน และวัตถุประสงค์ให้ครบถ้วน" : "Please fill all donation fields."
-      );
+      setDonationNotice(t("กรุณากรอกชื่อผู้บริจาค ยอดเงิน และวัตถุประสงค์ให้ครบถ้วน", "Please fill all donation fields."));
       return;
     }
 
@@ -200,14 +210,15 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
         })
       });
       if (!res.ok) {
-        setDonationNotice(lang === "th" ? "ไม่สามารถส่งข้อมูลบริจาคได้ในขณะนี้" : "Could not submit donation.");
+        setDonationNotice(t("ไม่สามารถส่งข้อมูลบริจาคได้ในขณะนี้", "Could not submit donation."));
       } else {
         setDonorNameTh("");
         setDonationPurposeTh("");
         setDonationNotice(
-          lang === "th"
-            ? "บันทึกคำขอร่วมบริจาคเรียบร้อยแล้ว (รอผู้ดูแลระบบตรวจสอบและอนุมัติขึ้นทำเนียบ)"
-            : "Donation submitted for Super Admin review."
+          t(
+            "บันทึกคำขอร่วมบริจาคเรียบร้อยแล้ว (รอผู้ดูแลระบบตรวจสอบและอนุมัติขึ้นทำเนียบ)",
+            "Donation submitted for Super Admin review."
+          )
         );
       }
     } finally {
@@ -217,421 +228,476 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
 
   const tabs: Array<{ id: ArenaHomeTab; th: string; en: string }> = [
     { id: "finished", th: "แมตช์ที่จบแล้ว", en: "Finished" },
-    { id: "notices", th: "ประกาศสนาม", en: "Court Notices" },
+    { id: "notices", th: "ประกาศสนาม", en: "Bulletins" },
     { id: "today", th: "วันนี้ (Today)", en: "Today" },
     { id: "schedule", th: "โปรแกรมแข่งขัน", en: "Schedule" },
     { id: "standings", th: "ตารางคะแนน", en: "Standings" },
-    { id: "sponsors", th: "ผู้สนับสนุน & ร้านค้า", en: "Sponsors & Shops" },
+    { id: "sponsors", th: "ผู้สนับสนุน & ร้านค้า", en: "Sponsors" },
     { id: "donations", th: "ทำเนียบผู้บริจาค", en: "Donors" }
   ];
 
-  const firstTournamentId = tournaments[0]?.tournamentId;
+  const finishedRatio =
+    kpis.totalMatches > 0 ? Math.min(1, kpis.finished / kpis.totalMatches) : 0.15;
 
   return (
-    <>
-      <h1 className="arena-page-title">{lang === "th" ? "หน้าแรก" : "Home"}</h1>
+    <div className="finora-home-stage">
+      <div className="zenyvo-home-container">
+        {/* 7 Category Pill Strip — exact 1:1 original classes */}
+        <div
+          className="zenyvo-nerdytips-pill-strip no-print"
+          role="navigation"
+          aria-label={t("แถบทางลัดหน้าแรก", "Quick arena navigation")}
+        >
+          <div className="finora-clip-nav-inner">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`zenyvo-nt-pill tactile-btn${activeTab === tab.id ? " active" : ""}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {t(tab.th, tab.en)}
+              </button>
+            ))}
+          </div>
+        </div>
 
-      <div className="arena-filter-pills" role="tablist" aria-label="ArenaScore sections">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            className={`arena-filter-pill ${activeTab === tab.id ? "is-active" : ""}`}
-            onClick={() => setActiveTab(tab.id)}
+        {/* Staff quick control banner (shown when logged in as staff) */}
+        {isStaff && currentUser ? (
+          <aside className="zenyvo-staff-banner" aria-label={t("แถบควบคุมเจ้าหน้าที่", "Staff Quick Control Banner")}>
+            <div className="zenyvo-staff-banner__content">
+              <div className="zenyvo-staff-banner__badge">
+                <span className="zenyvo-pulse-dot" aria-hidden="true" />
+                <span>
+                  {currentUser.role === "SUPER_ADMIN"
+                    ? t("👑 ซูเปอร์แอดมิน (Super Admin)", "👑 Super Admin")
+                    : currentUser.role === "ADMIN"
+                      ? t("🛡️ ผู้ดูแลระบบ (Admin)", "🛡️ Admin")
+                      : t("📋 กรรมการประจำโต๊ะ (Table Referee)", "📋 Table Referee")}
+                </span>
+              </div>
+              <div className="zenyvo-staff-banner__info">
+                <strong>{t("โหมดเจ้าหน้าที่สนามพร้อมปฏิบัติงาน", "Field Staff Operations Active")}</strong>
+                <span>
+                  {t(
+                    `เข้าสู่ระบบโดย ${currentUser.displayName || currentUser.email || "ผู้ดูแลระบบ"} — ปลดล็อกปุ่มควบคุมการแข่งขันสดและจัดการแมตช์แล้ว`,
+                    `Logged in as ${currentUser.displayName || currentUser.email || "Admin"} — Live scoring & match management unlocked.`
+                  )}
+                </span>
+              </div>
+            </div>
+            <div className="zenyvo-staff-banner__actions">
+              <a href="/operator/matches" className="button-link zenyvo-btn-display">
+                <span>🎮</span>
+                <span>{t("นัดที่ดูแล (Operator Room)", "Operator Room")}</span>
+              </a>
+              <a href="/admin/matches" className="button-link secondary">
+                <span>⚙️</span>
+                <span>{t("จัดการแมตช์", "Manage Matches")}</span>
+              </a>
+            </div>
+          </aside>
+        ) : null}
+
+        {/* Announcement Alert Bar — exact 1:1 original classes */}
+        {bannerOpen ? (
+          <div
+            className="zenyvo-nerdytips-alert-bar"
+            role="region"
+            aria-label={t("แจ้งเตือนสถานะสนาม", "Arena status notification")}
           >
-            {lang === "th" ? tab.th : tab.en}
-          </button>
-        ))}
-      </div>
+            <div className="zenyvo-nt-alert-icon" aria-hidden="true">
+              🚀
+            </div>
+            <p className="zenyvo-nt-alert-text">
+              {t(
+                "ระบบถ่ายทอดสดคะแนนบาสเกตบอล FIBA Arena 2026 เปิดให้ผู้ชมทั่วไปเข้าดูได้ฟรี! กด ",
+                "FIBA Arena 2026 Live Scoreboard is open to all spectators! Click "
+              )}
+              <a href="/public/tournaments" className="zenyvo-nt-alert-inline-link">
+                {t("เปิดดูโปรแกรมและจอแสดงผลสด 16:9", "open live 16:9 court display")}
+              </a>
+              {t(
+                " หรือร่วมสนับสนุนร้านค้าและกองทุนนักกีฬาเยาวชนด้านล่าง",
+                " or explore our community sponsors and youth fund below!"
+              )}
+            </p>
+            <button
+              type="button"
+              className="zenyvo-nt-alert-close"
+              aria-label={t("ซ่อนแถบแจ้งเตือน", "Dismiss notification")}
+              onClick={() => setBannerOpen(false)}
+            >
+              ✕
+            </button>
+          </div>
+        ) : null}
 
-      {bannerOpen ? (
-        <div className="arena-banner" role="region" aria-label="Announcement">
-          <div className="arena-banner-body">
-            <span aria-hidden="true">🚀</span>
-            <span>
-              {lang === "th" ? (
-                <>
-                  ระบบถ่ายทอดสดคะแนนบาสเกตบอล FIBA Arena 2026 เปิดให้ผู้ชมทั่วไปเข้าดูได้ฟรี! กด{" "}
-                  <a href="/public/tournaments">เปิดดูโปรแกรมและจอแสดงผลสด 16:9</a>{" "}
-                  หรือร่วมสนับสนุนร้านค้าและกองทุนนักกีฬาเยาวชนด้านล่าง
-                </>
-              ) : (
-                <>
-                  FIBA Arena 2026 live basketball scoreboard is open to spectators!{" "}
-                  <a href="/public/tournaments">Open schedules & 16:9 live displays</a> or support
-                  our youth sponsors below.
-                </>
+        {/* 3 Hexagon Feature Cards — exact 1:1 original classes */}
+        <div
+          className="zenyvo-nerdytips-feature-grid"
+          aria-label={t("ทางลัดไฮไลต์สนามแข่งขัน", "Arena highlight cards")}
+        >
+          <a
+            href="/public/tournaments"
+            className="zenyvo-nt-feature-card glow-blue motion-glass-interactive motion-stagger-enter tactile-btn"
+          >
+            <div className="zenyvo-nt-hex-badge hex-blue" aria-hidden="true">
+              <div className="zenyvo-nt-hex-inner">🏛️</div>
+            </div>
+            <h3 className="zenyvo-nt-feature-title">{t("แมตช์เด่นประจำวัน", "Daily Featured Matches")}</h3>
+            <span className="zenyvo-nt-feature-sub">
+              {t(
+                `${kpis.tournaments} ทัวร์นาเมนต์ • ${kpis.live} คู่กำลังแข่งสด`,
+                `${kpis.tournaments} Tournaments • ${kpis.live} Live Now`
               )}
             </span>
-          </div>
-          <button
-            type="button"
-            className="arena-banner-close"
-            aria-label="Dismiss announcement"
-            onClick={() => setBannerOpen(false)}
-          >
-            ✕
-          </button>
-        </div>
-      ) : null}
-
-      <section className="arena-feature-grid" aria-label="Featured shortcuts">
-        <a
-          className="arena-feature-card arena-feature-card--blue"
-          href="/public/tournaments"
-          onClick={(e) => {
-            e.preventDefault();
-            setActiveTab("today");
-          }}
-        >
-          <span className="arena-hex-badge" aria-hidden="true">
-            🏛️
-          </span>
-          <h3>{lang === "th" ? "แมตช์เด่นประจำวัน" : "Featured Today"}</h3>
-          <p>
-            {lang === "th"
-              ? `${kpis.tournaments} ทัวร์นาเมนต์ · ${kpis.live} คู่กำลังแข่งสด`
-              : `${kpis.tournaments} tournaments · ${kpis.live} live now`}
-          </p>
-        </a>
-
-        <a className="arena-feature-card arena-feature-card--purple" href="/public/tournaments">
-          <span className="arena-hex-badge" aria-hidden="true">
-            ⚡
-          </span>
-          <h3>{lang === "th" ? "โปรแกรมการแข่งขัน" : "Match Schedule"}</h3>
-          <p>
-            {lang === "th"
-              ? `รวม ${kpis.totalMatches} แมตช์ · เปิดโหมดจอสนาม 16:9`
-              : `${kpis.totalMatches} matches · 16:9 court display mode`}
-          </p>
-        </a>
-
-        <a
-          className="arena-feature-card arena-feature-card--emerald"
-          href={firstTournamentId ? `/public/tournaments/${firstTournamentId}/standings` : "/public/tournaments"}
-        >
-          <span className="arena-hex-badge" aria-hidden="true">
-            📈
-          </span>
-          <h3>{lang === "th" ? "สถิติ & ตารางคะแนน" : "Stats & Standings"}</h3>
-          <p>
-            {lang === "th"
-              ? "อัปเดตผลต่างแต้มและอันดับเรียลไทม์ 100%"
-              : "100% event-sourced live standings & differentials"}
-          </p>
-        </a>
-      </section>
-
-      <section className="arena-command-bar" aria-label="Tournament tracking bar">
-        <div>
-          <div className="arena-command-title">
-            <h2>
-              {lang === "th"
-                ? "ศูนย์ติดตามการแข่งขันและทัวร์นาเมนต์"
-                : "Tournament & Live Match Center"}
-            </h2>
-            <span className="arena-live-chip">
-              ● {lang === "th" ? "ซิงก์ผลสดอัตโนมัติ" : "Auto Live Sync"}
-            </span>
-          </div>
-          <p className="arena-command-sub">
-            {lang === "th"
-              ? "สรุปจำนวนทัวร์นาเมนต์ คู่กำลังแข่งขัน และผลการแข่งขันสดแบบเรียลไทม์"
-              : "Real-time overview of active tournaments, live courts, and official results"}
-          </p>
-        </div>
-
-        <div className="arena-command-actions">
-          <button type="button" className="arena-ghost-btn" onClick={toggleTheme}>
-            {theme === "dark"
-              ? lang === "th"
-                ? "☀️ โหมดกลางวัน"
-                : "☀️ Day Mode"
-              : lang === "th"
-                ? "🌙 โหมดกลางคืน"
-                : "🌙 Night Mode"}
-          </button>
-          <a className="arena-cta-btn" href="/public/tournaments">
-            📅 {lang === "th" ? "ดูโปรแกรมและจอสด" : "Schedule & Live"}
           </a>
-          <button
-            type="button"
-            className="arena-ghost-btn"
-            onClick={() => setActiveTab("standings")}
+
+          <a
+            href="/public/tournaments"
+            className="zenyvo-nt-feature-card glow-purple motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            📊 {lang === "th" ? "ตารางคะแนน" : "Standings"}
-          </button>
+            <div className="zenyvo-nt-hex-badge hex-purple" aria-hidden="true">
+              <div className="zenyvo-nt-hex-inner">⚡</div>
+            </div>
+            <h3 className="zenyvo-nt-feature-title">{t("โปรแกรมการแข่งขัน", "Upcoming Matches")}</h3>
+            <span className="zenyvo-nt-feature-sub">
+              {t(
+                `รวม ${kpis.totalMatches} แมตช์ • เปิดโหมดจอสนาม 16:9`,
+                `${kpis.totalMatches} Total Matches • 16:9 Display Mode`
+              )}
+            </span>
+          </a>
+
+          <a
+            href="/public/standings"
+            className="zenyvo-nt-feature-card glow-emerald motion-glass-interactive motion-stagger-enter tactile-btn"
+          >
+            <div className="zenyvo-nt-hex-badge hex-emerald" aria-hidden="true">
+              <div className="zenyvo-nt-hex-inner">📈</div>
+            </div>
+            <h3 className="zenyvo-nt-feature-title">{t("สถิติ & ตารางคะแนน", "Stats & Standings")}</h3>
+            <span className="zenyvo-nt-feature-sub">
+              {t("อัปเดตผลต่างแต้มและอันดับเรียลไทม์ 100%", "100% real-time point differential & rankings")}
+            </span>
+          </a>
         </div>
-      </section>
 
-      <section className="arena-kpi-grid" aria-label="Live metrics">
-        <article className="arena-kpi-card">
-          <div className="arena-kpi-head">
-            <span>{lang === "th" ? "ทัวร์นาเมนต์" : "Tournaments"}</span>
-            <span aria-hidden="true">🏆</span>
-          </div>
-          <div className="arena-kpi-value arena-kpi-value--emerald">{kpis.tournaments}</div>
-          <span className="arena-command-sub">
-            {lang === "th" ? "รายการที่เปิดให้บริการ" : "Active competitions"}
-          </span>
-          <div className="arena-kpi-bar">
-            <span style={{ width: kpis.tournaments > 0 ? "82%" : "15%" }} />
-          </div>
-        </article>
+        {/* Live Telemetry Header & 4 Sparkline KPI Cards — exact 1:1 original classes */}
+        <section className="finora-kpi-section" aria-label={t("ภาพรวมระบบการแข่งขัน", "Arena Operations Overview")}>
+          <div className="finora-kpi-header motion-stagger-enter">
+            <div>
+              <div className="finora-kpi-header-title-row">
+                <h2 className="finora-kpi-header-title">
+                  {t("ศูนย์ติดตามการแข่งขันและทัวร์นาเมนต์", "Arena Command & Tournament Telemetry")}
+                </h2>
+                <span className="finora-live-badge" data-pill="true">
+                  <span className="motion-live-dot" aria-hidden="true" />
+                  <span>{t("ซิงก์ผลสดอัตโนมัติ", "Live Sync Active")}</span>
+                </span>
+              </div>
+              <p className="finora-kpi-header-sub">
+                {t(
+                  "สรุปจำนวนทัวร์นาเมนต์ คู่กำลังแข่งขัน และผลการแข่งขันสดแบบเรียลไทม์",
+                  "Real-time telemetry across active tournaments, live courts, and completed fixtures."
+                )}
+              </p>
+            </div>
 
-        <article className="arena-kpi-card">
-          <div className="arena-kpi-head">
-            <span>{lang === "th" ? "กำลังแข่งสด" : "Live Now"}</span>
-            <span aria-hidden="true">📡</span>
+            <div className="finora-kpi-header-actions no-print">
+              <button
+                type="button"
+                className="finora-header-cta is-secondary finora-theme-toggle-btn tactile-btn"
+                aria-pressed={theme === "light"}
+                onClick={toggleTheme}
+              >
+                <span className="motion-theme-icon-wrap" aria-hidden="true">
+                  <svg
+                    className={`motion-theme-icon ${theme === "light" ? "is-active" : "is-inactive-sun"}`}
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2" />
+                    <path d="M12 20v2" />
+                    <path d="m4.93 4.93 1.41 1.41" />
+                    <path d="m17.66 17.66 1.41 1.41" />
+                    <path d="M2 12h2" />
+                    <path d="M20 12h2" />
+                    <path d="m6.34 17.66-1.41 1.41" />
+                    <path d="m19.07 4.93-1.41 1.41" />
+                  </svg>
+                  <svg
+                    className={`motion-theme-icon ${theme === "dark" ? "is-active" : "is-inactive-moon"}`}
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                  </svg>
+                </span>
+                <span>{theme === "dark" ? t("โหมดกลางวัน", "Daylight") : t("โหมดกลางคืน", "Night Mode")}</span>
+              </button>
+              <a className="finora-header-cta is-primary tactile-btn" href="/public/tournaments">
+                <span>{t("ดูโปรแกรมและจอสด", "Live Schedule & Display")}</span>
+              </a>
+              <a className="finora-header-cta is-secondary tactile-btn" href="/public/standings">
+                <span>{t("ตารางคะแนน", "Standings")}</span>
+              </a>
+            </div>
           </div>
-          <div className="arena-kpi-value arena-kpi-value--cyan">{kpis.live}</div>
-          <span className="arena-command-sub">
-            {lang === "th" ? "คู่แข่งบนสนามขณะนี้" : "Courts in play"}
-          </span>
-          <div className="arena-kpi-bar">
-            <span style={{ width: kpis.live > 0 ? "100%" : "24%" }} />
-          </div>
-        </article>
 
-        <article className="arena-kpi-card">
-          <div className="arena-kpi-head">
-            <span>{lang === "th" ? "แมตช์ทั้งหมด" : "Total Matches"}</span>
-            <span aria-hidden="true">📅</span>
-          </div>
-          <div className="arena-kpi-value">{kpis.totalMatches}</div>
-          <span className="arena-command-sub">
-            {lang === "th" ? "ตารางแข่งขันในระบบ" : "Scheduled in system"}
-          </span>
-          <div className="arena-kpi-bar">
-            <span style={{ width: kpis.totalMatches > 0 ? "76%" : "15%" }} />
-          </div>
-        </article>
+          <div className="finora-kpi-grid">
+            <div data-kpi-card="true" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
+              <div className="finora-kpi-card-top">
+                <span className="finora-kpi-label">{t("ทัวร์นาเมนต์", "Tournaments")}</span>
+                <span className="finora-kpi-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                    <path d="M4 22h16" />
+                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                  </svg>
+                </span>
+              </div>
+              <div className="finora-kpi-value-row">
+                <p data-kpi-value="true" className="finora-kpi-value tone-emerald">
+                  {kpis.tournaments}
+                </p>
+                <svg className="finora-kpi-sparkline" viewBox="0 0 88 26" aria-hidden="true">
+                  <path className="motion-sparkline tone-emerald" pathLength={100} d="M2 20 L16 17 L30 18 L44 12 L58 13 L72 7 L86 4" />
+                </svg>
+              </div>
+              <p className="finora-kpi-sub">{t("รายการที่เปิดให้บริการ", "Active championships")}</p>
+              <div className="motion-meter-track" aria-hidden="true">
+                <div className="motion-meter-bar tone-emerald" style={{ "--meter-scale": kpis.tournaments > 0 ? 0.85 : 0.15 } as React.CSSProperties} />
+              </div>
+            </div>
 
-        <article className="arena-kpi-card">
-          <div className="arena-kpi-head">
-            <span>{lang === "th" ? "แข่งจบแล้ว" : "Finished"}</span>
-            <span aria-hidden="true">✅</span>
-          </div>
-          <div className="arena-kpi-value">{kpis.finished}</div>
-          <span className="arena-command-sub">
-            {lang === "th" ? "บันทึกผลอย่างเป็นทางการ" : "Official final results"}
-          </span>
-          <div className="arena-kpi-bar">
-            <span
-              style={{
-                width:
-                  kpis.totalMatches > 0
-                    ? `${Math.min(100, Math.round((kpis.finished / kpis.totalMatches) * 100))}%`
-                    : "15%"
-              }}
-            />
-          </div>
-        </article>
-      </section>
+            <div data-kpi-card="true" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
+              <div className="finora-kpi-card-top">
+                <span className="finora-kpi-label">{t("กำลังแข่งสด", "Live Now")}</span>
+                <span className="finora-kpi-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="2.2" />
+                    <path d="M7.8 7.8a6 6 0 0 0 0 8.4" />
+                    <path d="M16.2 7.8a6 6 0 0 1 0 8.4" />
+                  </svg>
+                </span>
+              </div>
+              <div className="finora-kpi-value-row">
+                <p data-kpi-value="true" className="finora-kpi-value tone-cyan">
+                  {kpis.live}
+                </p>
+                <svg className="finora-kpi-sparkline" viewBox="0 0 88 26" aria-hidden="true">
+                  <path className="motion-sparkline tone-cyan" pathLength={100} d="M2 19 L16 16 L30 17 L44 11 L58 13 L72 8 L86 9" />
+                </svg>
+              </div>
+              <p className="finora-kpi-sub">{t("คู่แข่งบนสนามขณะนี้", "Courts in play")}</p>
+              <div className="motion-meter-track" aria-hidden="true">
+                <div className="motion-meter-bar tone-cyan" style={{ "--meter-scale": kpis.live > 0 ? 0.95 : 0.2 } as React.CSSProperties} />
+              </div>
+            </div>
 
-      {activeTab === "sponsors" ? (
-        <section className="arena-section-card">
-          <h3>{lang === "th" ? "ผู้สนับสนุน & ร้านค้าพันธมิตร" : "Sponsors & Partner Shops"}</h3>
-          {sponsors.length === 0 ? (
-            <p className="arena-command-sub">
-              {lang === "th" ? "ยังไม่มีรายการผู้สนับสนุน" : "No active sponsors yet."}
-            </p>
-          ) : (
-            <div className="arena-card-grid">
+            <div data-kpi-card="true" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
+              <div className="finora-kpi-card-top">
+                <span className="finora-kpi-label">{t("แมตช์ทั้งหมด", "Total Matches")}</span>
+                <span className="finora-kpi-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+                    <path d="M3.5 10h17" />
+                  </svg>
+                </span>
+              </div>
+              <div className="finora-kpi-value-row">
+                <p data-kpi-value="true" className="finora-kpi-value">
+                  {kpis.totalMatches}
+                </p>
+                <svg className="finora-kpi-sparkline" viewBox="0 0 88 26" aria-hidden="true">
+                  <path className="motion-sparkline tone-emerald" pathLength={100} d="M2 21 L16 19 L30 15 L44 14 L58 10 L72 8 L86 5" />
+                </svg>
+              </div>
+              <p className="finora-kpi-sub">{t("ตารางแข่งขันในระบบ", "Scheduled fixtures")}</p>
+              <div className="motion-meter-track" aria-hidden="true">
+                <div className="motion-meter-bar tone-emerald" style={{ "--meter-scale": kpis.totalMatches > 0 ? 0.78 : 0.15 } as React.CSSProperties} />
+              </div>
+            </div>
+
+            <div data-kpi-card="true" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
+              <div className="finora-kpi-card-top">
+                <span className="finora-kpi-label">{t("แข่งจบแล้ว", "Finished")}</span>
+                <span className="finora-kpi-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                </span>
+              </div>
+              <div className="finora-kpi-value-row">
+                <p data-kpi-value="true" className="finora-kpi-value">
+                  {kpis.finished}
+                </p>
+                <svg className="finora-kpi-sparkline" viewBox="0 0 88 26" aria-hidden="true">
+                  <path className="motion-sparkline tone-sky" pathLength={100} d="M2 22 L16 20 L30 16 L44 14 L58 11 L72 7 L86 4" />
+                </svg>
+              </div>
+              <p className="finora-kpi-sub">{t("บันทึกผลอย่างเป็นทางการ", "Official final results")}</p>
+              <div className="motion-meter-track" aria-hidden="true">
+                <div className="motion-meter-bar tone-sky" style={{ "--meter-scale": finishedRatio } as React.CSSProperties} />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Dynamic Tab Section */}
+        {activeTab === "sponsors" ? (
+          <section id="sponsors-heading" className="panel public-portal">
+            <h2>{t("ผู้สนับสนุน & ร้านค้าพันธมิตร", "Sponsors & Partner Shops")}</h2>
+            <div className="finora-kpi-grid">
               {sponsors.map((s) => (
-                <article key={s.id} className="arena-item-card">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <article key={s.id} className="finora-kpi-card">
+                  <div className="finora-kpi-card-top">
                     <strong>
-                      {s.icon} {lang === "th" ? s.fullNameTh : s.fullNameEn}
+                      {s.icon} {t(s.fullNameTh, s.fullNameEn)}
                     </strong>
-                    <span className="arena-badge arena-badge--amber">{s.tier}</span>
+                    <span className="finora-live-badge">{s.tier}</span>
                   </div>
-                  <span className="arena-command-sub">
-                    {lang === "th" ? s.categoryTh : s.categoryEn}
-                  </span>
-                  <p style={{ margin: 0, fontSize: "0.88rem" }}>
-                    {lang === "th" ? s.descTh : s.descEn}
-                  </p>
+                  <p className="finora-kpi-sub">{t(s.categoryTh, s.categoryEn)}</p>
+                  <p>{t(s.descTh, s.descEn)}</p>
                   {s.perkTh || s.perkEn ? (
-                    <span className="arena-badge">
-                      🎁 {lang === "th" ? s.perkTh : s.perkEn}
-                    </span>
+                    <span className="finora-live-badge">🎁 {t(s.perkTh ?? "", s.perkEn ?? "")}</span>
                   ) : null}
                 </article>
               ))}
             </div>
-          )}
-        </section>
-      ) : activeTab === "donations" ? (
-        <section className="arena-section-card">
-          <h3>{lang === "th" ? "ทำเนียบผู้บริจาคและกองทุนเยาวชน" : "Donors Hall of Fame"}</h3>
-          <div className="arena-card-grid" style={{ marginBottom: 20 }}>
-            {donations.map((d) => (
-              <article key={d.id} className="arena-item-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong>{lang === "th" ? d.donorNameTh : d.donorNameEn || d.donorNameTh}</strong>
-                  <span className="arena-badge">฿{d.amount.toLocaleString()}</span>
-                </div>
-                <p style={{ margin: 0, fontSize: "0.86rem" }}>
-                  {lang === "th" ? d.purposeTh : d.purposeEn || d.purposeTh}
-                </p>
-                {d.messageTh ? (
-                  <span className="arena-command-sub">“{d.messageTh}”</span>
-                ) : null}
-              </article>
-            ))}
-          </div>
-
-          <form onSubmit={onSubmitDonation} style={{ display: "grid", gap: 10, maxWidth: 520 }}>
-            <strong>{lang === "th" ? "ร่วมสนับสนุนกองทุนนักกีฬา" : "Submit a Donation Pledge"}</strong>
-            <input
-              className="arena-input"
-              placeholder={lang === "th" ? "ชื่อผู้บริจาค / ชมรม / ร้านค้า" : "Donor or club name"}
-              value={donorNameTh}
-              onChange={(e) => setDonorNameTh(e.target.value)}
-              required
-            />
-            <input
-              className="arena-input"
-              type="number"
-              min={1}
-              placeholder={lang === "th" ? "จำนวนเงิน (บาท)" : "Amount (THB)"}
-              value={donationAmount}
-              onChange={(e) => setDonationAmount(e.target.value)}
-              required
-            />
-            <input
-              className="arena-input"
-              placeholder={lang === "th" ? "วัตถุประสงค์ (เช่น สมทบทุนน้ำดื่ม / ถ้วยรางวัล)" : "Purpose"}
-              value={donationPurposeTh}
-              onChange={(e) => setDonationPurposeTh(e.target.value)}
-              required
-            />
-            <div>
-              <button type="submit" className="arena-cta-btn" disabled={submittingDonation}>
-                {submittingDonation
-                  ? lang === "th"
-                    ? "กำลังบันทึก..."
-                    : "Submitting..."
-                  : lang === "th"
-                    ? "ส่งข้อมูลร่วมบริจาค"
-                    : "Submit Pledge"}
-              </button>
+          </section>
+        ) : activeTab === "donations" ? (
+          <section id="donors-heading" className="panel public-portal">
+            <h2>{t("ทำเนียบผู้บริจาคและกองทุนเยาวชน", "Donors Hall of Fame")}</h2>
+            <div className="finora-kpi-grid" style={{ marginBottom: 20 }}>
+              {donations.map((d) => (
+                <article key={d.id} className="finora-kpi-card">
+                  <div className="finora-kpi-card-top">
+                    <strong>{t(d.donorNameTh, d.donorNameEn || d.donorNameTh)}</strong>
+                    <span className="finora-live-badge">฿{d.amount.toLocaleString()}</span>
+                  </div>
+                  <p>{t(d.purposeTh, d.purposeEn || d.purposeTh)}</p>
+                  {d.messageTh ? <p className="finora-kpi-sub">“{d.messageTh}”</p> : null}
+                </article>
+              ))}
             </div>
-            {donationNotice ? <p className="arena-command-sub">{donationNotice}</p> : null}
-          </form>
-        </section>
-      ) : activeTab === "notices" ? (
-        <section className="arena-section-card">
-          <h3>{lang === "th" ? "ประกาศจากโต๊ะอำนวยการสนาม" : "Court & Venue Notices"}</h3>
-          <div className="arena-card-grid">
-            <article className="arena-item-card">
-              <span className="arena-badge">LIVE SYSTEM</span>
-              <strong>
-                {lang === "th" ? "จอแสดงผลสนาม 16:9 พร้อมใช้งานทุกสนาม" : "16:9 Court Display Ready"}
-              </strong>
-              <p className="arena-command-sub">
-                {lang === "th"
-                  ? "เข้าชมคะแนนสดและสถิติรายควอเตอร์จาก Event Store หลักได้ทันทีโดยไม่ต้องล็อกอิน"
-                  : "Spectators can follow real-time scores and period breakdowns directly."}
-              </p>
-            </article>
-            <article className="arena-item-card">
-              <span className="arena-badge arena-badge--amber">CHECK-IN</span>
-              <strong>
-                {lang === "th" ? "นักกีฬาและโค้ชตรวจรายชื่อก่อนแข่ง 15 นาที" : "15-Minute Pre-Match Roster Check"}
-              </strong>
-              <p className="arena-command-sub">
-                {lang === "th"
-                  ? "ตรวจสอบหมายเลขเสื้อและตัวจริง 5 คนแรก (หรือ 3 คนสำหรับ 3x3) ที่โต๊ะกรรมการ"
-                  : "Verify jersey numbers and starters with table officials before tip-off."}
-              </p>
-            </article>
-          </div>
-        </section>
-      ) : activeTab === "standings" ? (
-        <section className="arena-section-card">
-          <h3>{lang === "th" ? "เลือกทัวร์นาเมนต์เพื่อดูตารางคะแนน" : "Tournament Standings"}</h3>
-          <div className="arena-card-grid">
-            {tournaments.map((t) => (
-              <article key={t.tournamentId} className="arena-item-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong>{t.name}</strong>
-                  <span className="arena-badge">{t.status}</span>
-                </div>
-                <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                  <a
-                    className="arena-cta-btn"
-                    href={`/public/tournaments/${encodeURIComponent(t.tournamentId)}/standings`}
-                  >
-                    📊 {lang === "th" ? "เปิดตารางคะแนน" : "View Standings"}
-                  </a>
-                  <a
-                    className="arena-ghost-btn"
-                    href={`/public/tournaments/${encodeURIComponent(t.tournamentId)}/schedule`}
-                  >
-                    📅 {lang === "th" ? "โปรแกรม" : "Schedule"}
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : (
-        <section className="arena-section-card">
-          <h3>
-            {activeTab === "finished"
-              ? lang === "th"
-                ? "ผลการแข่งขันที่จบแล้ว"
-                : "Finished Matches"
-              : lang === "th"
-                ? "โปรแกรมและผลการแข่งขันล่าสุด"
-                : "Matches & Tournaments"}
-          </h3>
-          {loading ? (
-            <p className="arena-command-sub">
-              {lang === "th" ? "กำลังโหลดข้อมูลการแข่งขัน..." : "Loading live tournament data..."}
-            </p>
-          ) : filteredMatches.length === 0 ? (
-            <p className="arena-command-sub">
-              {lang === "th" ? "ยังไม่มีแมตช์ในหมวดนี้" : "No matches in this filter yet."}
-            </p>
-          ) : (
-            <div className="arena-card-grid">
-              {filteredMatches.slice(0, 12).map((m) => (
-                <article key={m.matchId} className="arena-item-card">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span className="arena-command-sub">{m.tournamentName || "Tournament"}</span>
-                    <span className={`arena-badge ${isLive(m.status) ? "arena-badge--danger" : ""}`}>
-                      {m.status}
-                    </span>
+
+            <form onSubmit={onSubmitDonation} className="form-grid" style={{ maxWidth: 520 }}>
+              <strong>{t("ร่วมสนับสนุนกองทุนนักกีฬา", "Submit a Donation Pledge")}</strong>
+              <input
+                placeholder={t("ชื่อผู้บริจาค / ชมรม / ร้านค้า", "Donor or club name")}
+                value={donorNameTh}
+                onChange={(e) => setDonorNameTh(e.target.value)}
+                required
+              />
+              <input
+                type="number"
+                min={1}
+                placeholder={t("จำนวนเงิน (บาท)", "Amount (THB)")}
+                value={donationAmount}
+                onChange={(e) => setDonationAmount(e.target.value)}
+                required
+              />
+              <input
+                placeholder={t("วัตถุประสงค์ (เช่น สมทบทุนน้ำดื่ม / ถ้วยรางวัล)", "Purpose")}
+                value={donationPurposeTh}
+                onChange={(e) => setDonationPurposeTh(e.target.value)}
+                required
+              />
+              <button type="submit" className="finora-header-cta is-primary tactile-btn" disabled={submittingDonation}>
+                {submittingDonation ? t("กำลังบันทึก...", "Submitting...") : t("ส่งข้อมูลร่วมบริจาค", "Submit Pledge")}
+              </button>
+              {donationNotice ? <p className="finora-kpi-sub">{donationNotice}</p> : null}
+            </form>
+          </section>
+        ) : activeTab === "standings" ? (
+          <section className="panel public-portal">
+            <h2>{t("ตารางคะแนนทัวร์นาเมนต์", "Tournament Standings")}</h2>
+            <div className="finora-kpi-grid">
+              {tournaments.map((item) => (
+                <article key={item.tournamentId} className="finora-kpi-card">
+                  <div className="finora-kpi-card-top">
+                    <strong>{item.name}</strong>
+                    <span className="finora-live-badge">{item.status}</span>
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: "1rem" }}>
-                    {m.homeTeamName || "Home"} {m.homeScore ?? 0} — {m.awayScore ?? 0}{" "}
-                    {m.awayTeamName || "Away"}
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
-                    <a className="arena-ghost-btn" href={`/public/scoreboard/${m.matchId}`}>
-                      📺 {lang === "th" ? "จอคะแนน" : "Scoreboard"}
+                  <div className="button-row" style={{ marginTop: 10 }}>
+                    <a
+                      className="finora-header-cta is-primary tactile-btn"
+                      href={`/public/tournaments/${encodeURIComponent(item.tournamentId)}/standings`}
+                    >
+                      {t("เปิดตารางคะแนน", "View Standings")}
                     </a>
-                    <a className="arena-ghost-btn" href={`/public/display/${m.matchId}`}>
-                      🖥️ 16:9
+                    <a
+                      className="finora-header-cta is-secondary tactile-btn"
+                      href={`/public/tournaments/${encodeURIComponent(item.tournamentId)}/schedule`}
+                    >
+                      {t("โปรแกรม", "Schedule")}
                     </a>
-                    {isFinished(m.status) ? (
-                      <a className="arena-cta-btn" href={`/public/match-summary/${m.matchId}`}>
-                        📋 {lang === "th" ? "สรุปผล" : "Summary"}
-                      </a>
-                    ) : null}
                   </div>
                 </article>
               ))}
             </div>
-          )}
-        </section>
-      )}
-    </>
+          </section>
+        ) : (
+          <section className="panel public-portal">
+            <h2>
+              {activeTab === "finished"
+                ? t("ผลการแข่งขันที่จบแล้ว", "Finished Matches")
+                : t("โปรแกรมและผลการแข่งขันล่าสุด", "Matches & Tournaments")}
+            </h2>
+            {loading ? (
+              <p className="finora-kpi-sub">{t("กำลังโหลดข้อมูลการแข่งขัน...", "Loading live tournament data...")}</p>
+            ) : filteredMatches.length === 0 ? (
+              <p className="finora-kpi-sub">{t("ยังไม่มีแมตช์ในหมวดนี้", "No matches in this filter yet.")}</p>
+            ) : (
+              <div className="finora-kpi-grid">
+                {filteredMatches.slice(0, 12).map((m) => (
+                  <article key={m.matchId} className="finora-kpi-card">
+                    <div className="finora-kpi-card-top">
+                      <span className="finora-kpi-sub">{m.tournamentName || "Tournament"}</span>
+                      <span className="finora-live-badge">{m.status}</span>
+                    </div>
+                    <strong style={{ fontSize: "1rem", margin: "6px 0" }}>
+                      {m.homeTeamName || "Home"} {m.homeScore ?? 0} — {m.awayScore ?? 0}{" "}
+                      {m.awayTeamName || "Away"}
+                    </strong>
+                    <div className="button-row" style={{ marginTop: 8 }}>
+                      <a className="finora-header-cta is-secondary tactile-btn" href={`/public/scoreboard/${m.matchId}`}>
+                        {t("จอคะแนน", "Scoreboard")}
+                      </a>
+                      <a className="finora-header-cta is-secondary tactile-btn" href={`/public/display/${m.matchId}`}>
+                        16:9
+                      </a>
+                      {isFinished(m.status) ? (
+                        <a className="finora-header-cta is-primary tactile-btn" href={`/public/match-summary/${m.matchId}`}>
+                          {t("สรุปผล", "Summary")}
+                        </a>
+                      ) : null}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
   );
 }

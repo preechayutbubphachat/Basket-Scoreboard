@@ -46,6 +46,7 @@ import { ArenaScoreShell } from "./components/ArenaScoreShell";
 import { ArenaScoreHomePage } from "./components/ArenaScoreHomePage";
 import { ArenaUserProfilePage } from "./components/ArenaUserProfilePage";
 import { ArenaFinancePage } from "./components/ArenaFinancePage";
+import { ArenaPublicTournamentsPage } from "./components/ArenaPublicTournamentsPage";
 import { ScoreWorkspace } from "./components/ScoreWorkspace";
 import { buildScoreWorkspaceFacts } from "./lib/scoreWorkspaceFacts";
 import { ScoreCorrectionWorkspace } from "./components/ScoreCorrectionWorkspace";
@@ -8269,7 +8270,7 @@ function RoutedApp({ route }: { route: Route }) {
       case "public-scoreboard-display":
         return <PublicScoreboardDisplayPage matchId={route.matchId} />;
       case "public-tournaments":
-        return <PublicTournamentsPage />;
+        return <ArenaPublicTournamentsPage />;
       case "public-tournament-schedule":
         return <PublicTournamentSchedulePage tournamentId={route.tournamentId} />;
       case "public-tournament-standings":
