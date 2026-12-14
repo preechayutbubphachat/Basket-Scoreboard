@@ -44,6 +44,7 @@ import { AdminCourtOperationsPage } from "./components/AdminCourtOperationsPage"
 import { AdminTournamentDashboardPanel } from "./components/AdminTournamentDashboardPanel";
 import { AdminRuleProfilesPage } from "./components/AdminRuleProfilesPage";
 import { AdminGlobalAuditLogPage } from "./components/AdminGlobalAuditLogPage";
+import { AdminWorkspaceShell } from "./components/AdminWorkspaceShell";
 import { PublicMatchSummaryPage } from "./components/PublicMatchSummaryPage";
 import { ArenaScoreShell } from "./components/ArenaScoreShell";
 import { ArenaScoreHomePage } from "./components/ArenaScoreHomePage";
@@ -8370,6 +8371,24 @@ function RoutedApp({ route }: { route: Route }) {
 
   if (
     route.name === "admin" ||
+    route.name === "admin-tournaments" ||
+    route.name === "admin-courts" ||
+    route.name === "admin-rule-profiles" ||
+    route.name === "admin-audit-logs"
+  ) {
+    return (
+      <AdminWorkspaceShell
+        pathname={window.location.pathname}
+        onNavigate={(href) => {
+          navigate(href);
+        }}
+      >
+        {content}
+      </AdminWorkspaceShell>
+    );
+  }
+
+  if (
     route.name === "operator-score" ||
     route.name === "operator-fouls" ||
     route.name === "operator-clock" ||
