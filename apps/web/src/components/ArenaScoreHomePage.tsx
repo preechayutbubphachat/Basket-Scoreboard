@@ -4,11 +4,14 @@ import { getDefaultApiBaseUrl } from "../lib/apiClient";
 import { fetchPublicJsonCached } from "../lib/publicApiCache";
 import {
   ArenaHexBadge,
+  ArenaIconBasketball,
   ArenaIconBolt,
   ArenaIconBuilding,
   ArenaIconCalendar,
   ArenaIconChart,
   ArenaIconCheck,
+  ArenaIconClock,
+  ArenaIconGlobe,
   ArenaIconLive,
   ArenaIconSpark,
   ArenaIconTrophy,
@@ -16,14 +19,105 @@ import {
 } from "./ArenaIcons";
 import { useArenaUi } from "./ArenaScoreShell";
 
-export type ArenaHomeTab =
+export type HomeTabKey =
   | "finished"
   | "notices"
+  | "announcements"
   | "today"
   | "schedule"
   | "standings"
   | "sponsors"
-  | "donations";
+  | "donations"
+  | "donors";
+
+export type ArenaHomeTab = HomeTabKey;
+
+type CanonicalHomeTab =
+  | "finished"
+  | "announcements"
+  | "today"
+  | "schedule"
+  | "standings"
+  | "sponsors"
+  | "donors";
+
+function normalizeHomeTab(tab: HomeTabKey): CanonicalHomeTab {
+  if (tab === "notices") return "announcements";
+  if (tab === "donations") return "donors";
+  return tab;
+}
+
+export type HomeAnnouncementItem = {
+  id: string;
+  badgeTh: string;
+  badgeEn: string;
+  badgeTone: "priority" | "rules" | "info";
+  timeTh: string;
+  timeEn: string;
+  courtTagTh: string;
+  courtTagEn: string;
+  titleTh: string;
+  titleEn: string;
+  descTh: string;
+  descEn: string;
+  ctaHref: string;
+  ctaLabelTh: string;
+  ctaLabelEn: string;
+};
+
+const DEFAULT_ARENA_ANNOUNCEMENTS: readonly HomeAnnouncementItem[] = [
+  {
+    id: "ann-fiba-live",
+    badgeTh: "ประกาศสำคัญ",
+    badgeEn: "Important",
+    badgeTone: "priority",
+    timeTh: "วันนี้ • 11:00 น.",
+    timeEn: "Today • 11:00 AM",
+    courtTagTh: "สนามหลัก • Court A",
+    courtTagEn: "Main Arena • Court A",
+    titleTh: "เปิดระบบกระดานคะแนนดิจิทัล FIBA Arena 2026",
+    titleEn: "FIBA Arena 2026 Digital Scoreboard System Live",
+    descTh: "ระบบรองรับการจับเวลาระดับเสี้ยววินาที Shot Clock 24s/14s และแสดงคะแนนสดแบบเรียลไทม์ พร้อมเชื่อมต่อจอแสดงผล LED 16:9 ทั่วสนาม",
+    descEn: "Real-time synchronized 24s/14s shot clock and period scoring active across all 16:9 arena LED displays.",
+    ctaHref: "/public/tournaments",
+    ctaLabelTh: "เปิดโปรแกรม & จอ 16:9",
+    ctaLabelEn: "Open Schedule & 16:9"
+  },
+  {
+    id: "ann-overtime-rules",
+    badgeTh: "กติกาการแข่งขัน",
+    badgeEn: "FIBA Rules",
+    badgeTone: "rules",
+    timeTh: "อัปเดตล่าสุด",
+    timeEn: "Official Rules",
+    courtTagTh: "ทุกสนามแข่งขัน",
+    courtTagEn: "All Courts",
+    titleTh: "มาตรฐานเวลาและการต่อเวลาพิเศษ (Overtime Regulation)",
+    titleEn: "Overtime & Game Clock Official Standards",
+    descTh: "การแข่งขันใช้กติกา FIBA 4 ควอเตอร์ ควอเตอร์ละ 10 นาที กรณีแต้มเสมอกันจะต่อเวลาพิเศษ Period ละ 5 นาทีจนกว่าจะมีผู้ชนะ",
+    descEn: "Matches follow standard 4x10 minute FIBA quarters with 5-minute overtime periods until a winner is decided.",
+    ctaHref: "/public/standings",
+    ctaLabelTh: "ดูตารางคะแนน",
+    ctaLabelEn: "View Standings"
+  },
+  {
+    id: "ann-led-kiosk",
+    badgeTh: "โหมดแสดงผลสด",
+    badgeEn: "Display Mode",
+    badgeTone: "info",
+    timeTh: "โหมดจอสนาม",
+    timeEn: "Arena Kiosk",
+    courtTagTh: "Broadcast Hub • 16:9",
+    courtTagEn: "Broadcast Hub • 16:9",
+    titleTh: "รองรับการเปิดกระดานคะแนนแบบ Fullscreen ขึ้นจอ LED 16:9",
+    titleEn: "Ultra-Wide 16:9 LED Scoreboard Display Available",
+    descTh: "กดปุ่ม 16:9 บนการ์ดแมตช์ใดก็ได้เพื่อเปิดหน้าจอกระดานคะแนนขนาดใหญ่ไร้สิ่งรบกวนตา ซิงค์ข้อมูลสกอร์สดอัตโนมัติ",
+    descEn: "Launch the clean 16:9 scoreboard display from any match card with zero-refresh live score synchronization.",
+    ctaHref: "/public/tournaments",
+    ctaLabelTh: "ทดลองเปิดโหมดแสดงผล",
+    ctaLabelEn: "Launch Live Display"
+  }
+];
 
 type PublicTournament = {
   tournamentId: string;
@@ -49,7 +143,7 @@ type PublicScheduleMatch = {
   courtName?: string | null;
 };
 
-type SponsorItem = {
+export type SponsorItem = {
   id: string;
   code: string;
   shortNameTh: string;
@@ -63,10 +157,11 @@ type SponsorItem = {
   perkTh?: string;
   perkEn?: string;
   tier: string;
-  icon: string;
+  icon?: string;
+  href?: string;
 };
 
-type DonationItem = {
+export type DonationItem = {
   id: string;
   donorNameTh: string;
   donorNameEn?: string;
@@ -74,6 +169,8 @@ type DonationItem = {
   purposeTh: string;
   purposeEn?: string;
   messageTh?: string;
+  tierLabelTh?: string;
+  tierLabelEn?: string;
   status: string;
 };
 
@@ -104,16 +201,31 @@ function teamInitials(name?: string | null, fallback = "TM"): string {
   return `${first.charAt(0)}${second.charAt(0)}`.toUpperCase();
 }
 
-export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: ArenaHomeTab }) {
+export function ArenaScoreHomePage({
+  initialTab = "today",
+  initialSponsors,
+  initialDonors,
+  initialAnnouncements,
+  initialMatches,
+  initialTournaments
+}: {
+  initialTab?: HomeTabKey;
+  initialSponsors?: SponsorItem[];
+  initialDonors?: DonationItem[];
+  initialAnnouncements?: HomeAnnouncementItem[];
+  initialMatches?: PublicScheduleMatch[];
+  initialTournaments?: PublicTournament[];
+}) {
   const { currentUser } = getOptionalCurrentUser();
   const { lang, theme, toggleTheme } = useArenaUi();
-  const [activeTab, setActiveTab] = useState<ArenaHomeTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<CanonicalHomeTab>(() => normalizeHomeTab(initialTab));
   const [bannerOpen, setBannerOpen] = useState(true);
-  const [tournaments, setTournaments] = useState<PublicTournament[]>([]);
-  const [matches, setMatches] = useState<PublicScheduleMatch[]>([]);
-  const [sponsors, setSponsors] = useState<SponsorItem[]>([]);
-  const [donations, setDonations] = useState<DonationItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tournaments, setTournaments] = useState<PublicTournament[]>(initialTournaments ?? []);
+  const [matches, setMatches] = useState<PublicScheduleMatch[]>(initialMatches ?? []);
+  const [sponsors, setSponsors] = useState<SponsorItem[]>(initialSponsors ?? []);
+  const [donations, setDonations] = useState<DonationItem[]>(initialDonors ?? []);
+  const announcements = initialAnnouncements ?? DEFAULT_ARENA_ANNOUNCEMENTS;
+  const [loading, setLoading] = useState(!initialMatches && !initialTournaments);
 
   const [donorNameTh, setDonorNameTh] = useState("");
   const [donationAmount, setDonationAmount] = useState("1000");
@@ -124,21 +236,34 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
   const t = (th: string, en: string) => (lang === "th" ? th : en);
 
   useEffect(() => {
-    setActiveTab(initialTab);
+    setActiveTab(normalizeHomeTab(initialTab));
   }, [initialTab]);
 
   useEffect(() => {
+    if (initialMatches || initialTournaments || initialSponsors || initialDonors) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     const base = getDefaultApiBaseUrl();
 
     async function loadHubData() {
       setLoading(true);
       try {
-        const [tJson, sJson, dJson] = await Promise.all([
+        const [tJson, sPublicJson, dPublicJson] = await Promise.all([
           fetchPublicJsonCached<{ data?: { tournaments?: PublicTournament[] } }>(`${base}/public/tournaments`, 15_000),
-          fetchPublicJsonCached<{ data?: { sponsors?: SponsorItem[] } }>(`${base}/sponsors`, 30_000),
-          fetchPublicJsonCached<{ data?: { donations?: DonationItem[] } }>(`${base}/donations`, 30_000)
+          fetchPublicJsonCached<{ data?: { sponsors?: SponsorItem[] } }>(`${base}/public/sponsors`, 30_000),
+          fetchPublicJsonCached<{ data?: { donors?: DonationItem[]; donations?: DonationItem[] } }>(`${base}/public/donors`, 30_000)
         ]);
+
+        const sJson =
+          sPublicJson?.data?.sponsors
+            ? sPublicJson
+            : await fetchPublicJsonCached<{ data?: { sponsors?: SponsorItem[] } }>(`${base}/sponsors`, 30_000);
+        const dJson =
+          dPublicJson?.data?.donors || dPublicJson?.data?.donations
+            ? dPublicJson
+            : await fetchPublicJsonCached<{ data?: { donors?: DonationItem[]; donations?: DonationItem[] } }>(`${base}/donations`, 30_000);
 
         const loadedTournaments: PublicTournament[] = tJson?.data?.tournaments ?? [];
 
@@ -146,8 +271,9 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
           setSponsors(sJson.data.sponsors);
         }
 
-        if (dJson?.data?.donations && !cancelled) {
-          setDonations(dJson.data.donations);
+        const loadedDonors = dJson?.data?.donors ?? dJson?.data?.donations;
+        if (loadedDonors && !cancelled) {
+          setDonations(loadedDonors);
         }
 
         if (!cancelled) setTournaments(loadedTournaments);
@@ -254,15 +380,22 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
     }
   }
 
-  const tabs: Array<{ id: ArenaHomeTab; th: string; en: string }> = [
+  const tabs: Array<{ id: CanonicalHomeTab; th: string; en: string }> = [
     { id: "finished", th: "แมตช์ที่จบแล้ว", en: "Finished" },
-    { id: "notices", th: "ประกาศสนาม", en: "Bulletins" },
+    { id: "announcements", th: "ประกาศสนาม", en: "Bulletins" },
     { id: "today", th: "วันนี้ (Today)", en: "Today" },
     { id: "schedule", th: "โปรแกรมแข่งขัน", en: "Schedule" },
     { id: "standings", th: "ตารางคะแนน", en: "Standings" },
     { id: "sponsors", th: "ผู้สนับสนุน & ร้านค้า", en: "Sponsors" },
-    { id: "donations", th: "ทำเนียบผู้บริจาค", en: "Donors" }
+    { id: "donors", th: "ทำเนียบผู้บริจาค", en: "Donors" }
   ];
+
+  const totalDonated = useMemo(
+    () => donations.reduce((sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0), 0),
+    [donations]
+  );
+  const donorGoal = 200_000;
+  const donorProgressPct = Math.min(100, Math.round((totalDonated / donorGoal) * 1000) / 10);
 
   const finishedRatio =
     kpis.totalMatches > 0 ? Math.min(1, kpis.finished / kpis.totalMatches) : 0.15;
@@ -627,7 +760,7 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
         </section>
 
         {/* Active Tournaments Section — 1:1 original classes */}
-        {tournaments.length > 0 && activeTab !== "sponsors" && activeTab !== "donations" ? (
+        {tournaments.length > 0 && activeTab !== "sponsors" && activeTab !== "donors" && activeTab !== "announcements" ? (
           <section className="zenyvo-home-section" aria-labelledby="featured-tournaments-heading">
             <div className="zenyvo-section-header">
               <div className="zenyvo-section-title-wrap">
@@ -727,42 +860,190 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
         ) : null}
 
         {/* Dynamic Tab Section */}
-        {activeTab === "sponsors" ? (
-          <section id="sponsors-heading" className="panel public-portal">
-            <h2>{t("ผู้สนับสนุน & ร้านค้าพันธมิตร", "Sponsors & Partner Shops")}</h2>
-            <div className="finora-kpi-grid">
-              {sponsors.map((s) => (
-                <article key={s.id} className="finora-kpi-card">
-                  <div className="finora-kpi-card-top">
-                    <strong>
-                      {s.icon} {t(s.fullNameTh, s.fullNameEn)}
-                    </strong>
-                    <span className="finora-live-badge">{s.tier}</span>
+        {activeTab === "announcements" ? (
+          <section id="announcements-heading" className="zenyvo-home-section panel public-portal">
+            <div className="zenyvo-section-header">
+              <div className="zenyvo-section-title-wrap">
+                <h2>
+                  <ArenaIconSpark size={18} />
+                  <span>{t("ประกาศสนามและระเบียบการแข่งขัน", "Court Announcements & Bulletins")}</span>
+                </h2>
+                <p>
+                  {t(
+                    "ข่าวสารสนามแข่งขัน FIBA Arena 2026 ตารางถ่ายทอดสด และมาตรฐานกติกาล่าสุด",
+                    "Live court notices, FIBA Arena 2026 updates, and 16:9 display instructions."
+                  )}
+                </p>
+              </div>
+              <a className="zenyvo-section-link tactile-btn" href="/public/tournaments">
+                <span>{t("เปิดโปรแกรมทั้งหมด", "All Schedules")}</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+            <div className="zenyvo-announcements-grid">
+              {announcements.map((item) => (
+                <article key={item.id} className="zenyvo-announcement-card motion-glass-interactive motion-stagger-enter">
+                  <div className="zenyvo-announcement-header">
+                    <span className={`zenyvo-announcement-badge badge-${item.badgeTone}`}>
+                      {t(item.badgeTh, item.badgeEn)}
+                    </span>
+                    <time className="zenyvo-announcement-time">{t(item.timeTh, item.timeEn)}</time>
                   </div>
-                  <p className="finora-kpi-sub">{t(s.categoryTh, s.categoryEn)}</p>
-                  <p>{t(s.descTh, s.descEn)}</p>
-                  {s.perkTh || s.perkEn ? (
-                    <span className="finora-live-badge">🎁 {t(s.perkTh ?? "", s.perkEn ?? "")}</span>
-                  ) : null}
+                  <h3 className="zenyvo-announcement-title">{t(item.titleTh, item.titleEn)}</h3>
+                  <p className="zenyvo-announcement-desc">{t(item.descTh, item.descEn)}</p>
+                  <div className="zenyvo-announcement-footer">
+                    <span className="cc-pill cc-pill--info">
+                      <ArenaIconClock size={12} />
+                      <span>{t(item.courtTagTh, item.courtTagEn)}</span>
+                    </span>
+                    <a className="zenyvo-announcement-read-more" href={item.ctaHref}>
+                      {t(item.ctaLabelTh, item.ctaLabelEn)} ›
+                    </a>
+                  </div>
                 </article>
               ))}
             </div>
           </section>
-        ) : activeTab === "donations" ? (
-          <section id="donors-heading" className="panel public-portal">
-            <h2>{t("ทำเนียบผู้บริจาคและกองทุนเยาวชน", "Donors Hall of Fame")}</h2>
-            <div className="finora-kpi-grid" style={{ marginBottom: 20 }}>
-              {donations.map((d) => (
-                <article key={d.id} className="finora-kpi-card">
-                  <div className="finora-kpi-card-top">
-                    <strong>{t(d.donorNameTh, d.donorNameEn || d.donorNameTh)}</strong>
-                    <span className="finora-live-badge">฿{d.amount.toLocaleString()}</span>
-                  </div>
-                  <p>{t(d.purposeTh, d.purposeEn || d.purposeTh)}</p>
-                  {d.messageTh ? <p className="finora-kpi-sub">“{d.messageTh}”</p> : null}
-                </article>
-              ))}
+        ) : activeTab === "sponsors" ? (
+          <section id="sponsors-heading" className="zenyvo-home-section panel public-portal">
+            <div className="zenyvo-section-header">
+              <div className="zenyvo-section-title-wrap">
+                <h2>
+                  <ArenaIconBuilding size={18} />
+                  <span>{t("ผู้สนับสนุน & ร้านค้าพันธมิตร", "Sponsors & Partner Shops")}</span>
+                </h2>
+                <p>
+                  {t(
+                    "ร้านค้า ธุรกิจในพื้นที่ และพันธมิตรที่ร่วมผลักดันการแข่งขันบาสเกตบอล 2026",
+                    "Local shops, arena partners, and sponsors supporting the 2026 basketball season."
+                  )}
+                </p>
+              </div>
+              <span className="cc-pill cc-pill--good">
+                <ArenaIconGlobe size={13} />
+                <span>{t("ผู้สนับสนุนประจำปี 2026", "2026 Partners")}</span>
+              </span>
             </div>
+
+            {sponsors.length === 0 ? (
+              <div className="finora-kpi-card" role="status" style={{ textAlign: "center", padding: "24px 16px" }}>
+                <p className="finora-kpi-sub" style={{ marginBottom: 12 }}>
+                  {t(
+                    "เปิดรับผู้สนับสนุนและร้านค้าพันธมิตรประจำทัวร์นาเมนต์ FIBA Arena 2026",
+                    "Sponsor showcase slots are open for FIBA Arena 2026 partner shops."
+                  )}
+                </p>
+                <a className="finora-header-cta is-secondary tactile-btn" href="/public/tournaments">
+                  {t("ดูโปรแกรมการแข่งขัน", "Browse Tournaments")}
+                </a>
+              </div>
+            ) : (
+              <div className="zenyvo-sponsors-grid">
+                {sponsors.map((s) => (
+                  <article key={s.id} className="zenyvo-sponsor-card motion-glass-interactive motion-stagger-enter">
+                    <div className="zenyvo-sponsor-card-top">
+                      <div className="zenyvo-sponsor-emblem-badge" aria-hidden="true">
+                        <ArenaIconTrophy size={18} />
+                        <span className="zenyvo-sponsor-emblem-code">{s.code}</span>
+                      </div>
+                      <div className="zenyvo-sponsor-head-info">
+                        <span className="zenyvo-sponsor-tier-ribbon">{s.tier}</span>
+                        <h3 className="zenyvo-sponsor-title-name">{t(s.fullNameTh, s.fullNameEn)}</h3>
+                        <div className="zenyvo-sponsor-category-sub">{t(s.categoryTh, s.categoryEn)}</div>
+                      </div>
+                    </div>
+                    <p className="zenyvo-sponsor-desc">{t(s.descTh, s.descEn)}</p>
+                    <div className="zenyvo-sponsor-card-footer">
+                      {s.perkTh || s.perkEn ? (
+                        <span className="zenyvo-sponsor-benefit-tag">{t(s.perkTh ?? "", s.perkEn ?? "")}</span>
+                      ) : (
+                        <span className="zenyvo-sponsor-benefit-tag">{t("พันธมิตรอย่างเป็นทางการ", "Official Partner")}</span>
+                      )}
+                      <a className="zenyvo-announcement-read-more" href={s.href || "/public/tournaments"}>
+                        {t("ดูรายละเอียด ›", "Details ›")}
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : activeTab === "donors" ? (
+          <section id="donors-heading" className="zenyvo-home-section panel public-portal">
+            <div className="zenyvo-section-header">
+              <div className="zenyvo-section-title-wrap">
+                <h2>
+                  <ArenaIconBasketball size={18} />
+                  <span>{t("ทำเนียบผู้บริจาคและกองทุนเยาวชน", "Donors Hall of Fame")}</span>
+                </h2>
+                <p>
+                  {t(
+                    "ร่วมส่งต่อแรงบันดาลใจและสมทบทุนพัฒนาสนาม อุปกรณ์กีฬา และนักกีฬาเยาวชน",
+                    "Supporting court equipment, medical kits, and youth basketball athlete scholarships."
+                  )}
+                </p>
+              </div>
+              <span className="cc-pill cc-pill--good">
+                {donations.length} {t("รายชื่อผู้สนับสนุน", "Supporters")}
+              </span>
+            </div>
+
+            <div className="zenyvo-donors-campaign-banner" style={{ marginBottom: 18 }}>
+              <div className="zenyvo-donors-campaign-info">
+                <span className="zenyvo-donors-campaign-badge">
+                  <ArenaIconSpark size={14} />
+                  <span>{t("กองทุนพัฒนาสนามและนักกีฬาเยาวชน 2026", "2026 Youth & Arena Development Fund")}</span>
+                </span>
+                <h3 className="zenyvo-donors-campaign-title">
+                  {t("ทุกการสนับสนุนของท่าน คือพลังสร้างนักกีฬาบาสเกตบอลรุ่นใหม่", "Every Contribution Inspires the Next Generation of Athletes")}
+                </h3>
+              </div>
+              <div className="zenyvo-donors-goal-box">
+                <div className="zenyvo-donors-goal-top">
+                  <span className="zenyvo-donors-goal-raised">฿{totalDonated.toLocaleString()}</span>
+                  <span className="zenyvo-donors-goal-target">
+                    {t(`เป้าหมาย ฿${donorGoal.toLocaleString()} (${donorProgressPct}%)`, `Goal ฿${donorGoal.toLocaleString()} (${donorProgressPct}%)`)}
+                  </span>
+                </div>
+                <div className="zenyvo-donors-progress-track" aria-hidden="true">
+                  <div className="finora-fund-progress-wrap" style={{ width: `${Math.max(4, donorProgressPct)}%` }}>
+                    <div className="zenyvo-donors-progress-fill motion-progress-sweep motion-progress-sheen" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {donations.length === 0 ? (
+              <div className="finora-kpi-card" role="status" style={{ textAlign: "center", padding: "20px 16px", marginBottom: 18 }}>
+                <p className="finora-kpi-sub" style={{ margin: 0 }}>
+                  {t("ยังไม่มีรายชื่อผู้ร่วมบริจาคในรอบนี้ — ร่วมเป็นรายแรกด้านล่าง", "No donors listed yet — submit the first pledge below.")}
+                </p>
+              </div>
+            ) : (
+              <div className="zenyvo-donors-grid" style={{ marginBottom: 20 }}>
+                {donations.map((d) => (
+                  <article key={d.id} className="zenyvo-donor-card motion-glass-interactive motion-stagger-enter">
+                    <div className="zenyvo-donor-top">
+                      <div className="zenyvo-donor-avatar" aria-hidden="true">
+                        {teamInitials(d.donorNameEn || d.donorNameTh, "DN")}
+                      </div>
+                      <div className="zenyvo-donor-identity">
+                        <span className="zenyvo-donor-tier-badge">
+                          {t(d.tierLabelTh || "ผู้ร่วมสนับสนุนกองทุน", d.tierLabelEn || "Youth Fund Patron")}
+                        </span>
+                        <h3 className="zenyvo-donor-name">{t(d.donorNameTh, d.donorNameEn || d.donorNameTh)}</h3>
+                      </div>
+                      <span className="zenyvo-donor-amount-pill">฿{d.amount.toLocaleString()}</span>
+                    </div>
+                    {d.messageTh ? <p className="zenyvo-donor-quote">“{d.messageTh}”</p> : null}
+                    <div className="zenyvo-donor-footer">
+                      <span>{t(d.purposeTh, d.purposeEn || d.purposeTh)}</span>
+                      <span className="cc-pill cc-pill--good">{d.status}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
 
             <form onSubmit={onSubmitDonation} className="form-grid" style={{ maxWidth: 520 }}>
               <strong>{t("ร่วมสนับสนุนกองทุนนักกีฬา", "Submit a Donation Pledge")}</strong>
@@ -794,39 +1075,73 @@ export function ArenaScoreHomePage({ initialTab = "today" }: { initialTab?: Aren
           </section>
         ) : activeTab === "standings" ? (
           <section className="panel public-portal">
-            <h2>{t("ตารางคะแนนทัวร์นาเมนต์", "Tournament Standings")}</h2>
-            <div className="finora-kpi-grid">
-              {tournaments.map((item) => (
-                <article key={item.tournamentId} className="finora-kpi-card">
-                  <div className="finora-kpi-card-top">
-                    <strong>{item.name}</strong>
-                    <span className="finora-live-badge">{item.status}</span>
-                  </div>
-                  <div className="button-row" style={{ marginTop: 10 }}>
-                    <a
-                      className="finora-header-cta is-primary tactile-btn"
-                      href={`/public/tournaments/${encodeURIComponent(item.tournamentId)}/standings`}
-                    >
-                      {t("เปิดตารางคะแนน", "View Standings")}
-                    </a>
-                    <a
-                      className="finora-header-cta is-secondary tactile-btn"
-                      href={`/public/tournaments/${encodeURIComponent(item.tournamentId)}/schedule`}
-                    >
-                      {t("โปรแกรม", "Schedule")}
-                    </a>
-                  </div>
-                </article>
-              ))}
+            <div className="zenyvo-section-header">
+              <div className="zenyvo-section-title-wrap">
+                <h2>
+                  <ArenaIconChart size={18} />
+                  <span>{t("ตารางคะแนนทัวร์นาเมนต์", "Tournament Standings")}</span>
+                </h2>
+              </div>
+              <a className="zenyvo-section-link tactile-btn" href="/public/standings">
+                <span>{t("เปิดตารางคะแนนรวม", "All Standings")}</span>
+                <span aria-hidden="true">→</span>
+              </a>
             </div>
+            {tournaments.length === 0 ? (
+              <p className="finora-kpi-sub">{t("เลือกดูตารางคะแนนจากหน้าตารางคะแนนรวม", "Open the full standings directory.")}</p>
+            ) : (
+              <div className="finora-kpi-grid">
+                {tournaments.map((item) => (
+                  <article key={item.tournamentId} className="finora-kpi-card">
+                    <div className="finora-kpi-card-top">
+                      <strong>{item.name}</strong>
+                      <span className="finora-live-badge">{item.status}</span>
+                    </div>
+                    <div className="button-row" style={{ marginTop: 10 }}>
+                      <a
+                        className="finora-header-cta is-primary tactile-btn"
+                        href={`/public/tournaments/${encodeURIComponent(item.tournamentId)}/standings`}
+                      >
+                        {t("เปิดตารางคะแนน", "View Standings")}
+                      </a>
+                      <a
+                        className="finora-header-cta is-secondary tactile-btn"
+                        href={`/public/tournaments/${encodeURIComponent(item.tournamentId)}/schedule`}
+                      >
+                        {t("โปรแกรม", "Schedule")}
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         ) : (
           <section className="panel public-portal">
-            <h2>
-              {activeTab === "finished"
-                ? t("ผลการแข่งขันที่จบแล้ว", "Finished Matches")
-                : t("โปรแกรมและผลการแข่งขันล่าสุด", "Matches & Tournaments")}
-            </h2>
+            <div className="zenyvo-section-header">
+              <div className="zenyvo-section-title-wrap">
+                <h2>
+                  {activeTab === "finished" ? (
+                    <ArenaIconCheck size={18} />
+                  ) : activeTab === "schedule" ? (
+                    <ArenaIconCalendar size={18} />
+                  ) : (
+                    <ArenaIconLive size={18} />
+                  )}
+                  <span>
+                    {activeTab === "finished"
+                      ? t("ผลการแข่งขันที่จบแล้ว", "Finished Matches")
+                      : activeTab === "schedule"
+                        ? t("โปรแกรมการแข่งขันที่กำลังจะมาถึง", "Upcoming & Live Schedule")
+                        : t("โปรแกรมและผลการแข่งขันล่าสุด", "Matches & Tournaments")}
+                  </span>
+                </h2>
+              </div>
+              <a className="zenyvo-section-link tactile-btn" href="/public/tournaments">
+                <span>{t("ดูโปรแกรมทั้งหมด", "All Tournaments")}</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
             {loading ? (
               <p className="finora-kpi-sub">{t("กำลังโหลดข้อมูลการแข่งขัน...", "Loading live tournament data...")}</p>
             ) : filteredMatches.length === 0 ? (
