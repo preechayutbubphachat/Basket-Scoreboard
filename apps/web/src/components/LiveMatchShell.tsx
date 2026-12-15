@@ -91,9 +91,16 @@ export function LiveMatchShell({
           {actions}
         </div>
         <dl className="live-match-shell__metadata">
-          <div className="live-match-shell__metadata-item live-match-shell__metadata-item--match">
+          <div
+            className="live-match-shell__metadata-item live-match-shell__metadata-item--match"
+            data-match-id={match.matchId}
+          >
             <dt>Match</dt>
-            <dd>{match.matchId}</dd>
+            <dd title={match.matchId}>
+              {/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(match.matchId)
+                ? match.matchId.slice(0, 8)
+                : match.matchId}
+            </dd>
           </div>
           {match.tournamentLabel ? (
             <div className="live-match-shell__metadata-item live-match-shell__metadata-item--tournament">

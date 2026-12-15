@@ -1557,3 +1557,147 @@ html.light .zenyvo-nt-hex-badge .zenyvo-nt-hex-inner {
   border-radius: 999px !important;
   background: linear-gradient(90deg, var(--cc-emerald), var(--cc-cyan)) !important;
 }
+
+
+/* ==========================================================================
+   Operator Console Upgrade — Anti-Overlap, Above-the-Fold (1280x800) &
+   Readable Operator Badges/Buttons
+   ========================================================================== */
+
+/* 1. Fix Score Digit / Team Foul / +2 Button Overlap Bug */
+.score-workspace__domain,
+.foul-workspace__team,
+.timeout-workspace__team {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  min-width: 0;
+}
+
+.score-workspace__score-block {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px !important;
+  min-height: 0 !important;
+  padding: 14px 12px !important;
+}
+
+.score-workspace__score-block output,
+.score-workspace__match-score,
+.foul-workspace__team .foul-count strong,
+.timeout-workspace__team .foul-count strong,
+.clock-workspace__timer {
+  line-height: 1.05 !important;
+  display: block;
+  margin-bottom: 8px;
+  position: relative;
+  z-index: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-workspace__score-block output {
+  font-size: clamp(3.4rem, 6.2vw, 5.2rem) !important;
+  letter-spacing: -0.04em !important;
+}
+
+.score-workspace__score-actions {
+  position: relative;
+  z-index: 2;
+  margin-top: 2px;
+}
+
+.score-workspace__score-actions button,
+.clock-workspace__primary-actions button,
+.clock-workspace__reset-actions button,
+.foul-workspace__team button,
+.timeout-workspace__team button {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2. Above-the-Fold Compaction for 1280x800 Operator Consoles */
+.live-match-shell {
+  gap: 10px !important;
+}
+
+.live-match-shell__context {
+  padding: 10px 14px !important;
+  gap: 8px !important;
+}
+
+.live-match-shell__metadata {
+  padding-top: 8px !important;
+  gap: 8px 14px !important;
+}
+
+.live-match-shell__navigation {
+  padding: 6px 8px !important;
+  margin: 0 !important;
+}
+
+.live-match-shell__navigation a {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.live-match-shell__status-bar {
+  padding: 8px 12px !important;
+  gap: 8px !important;
+}
+
+.live-match-shell__primary {
+  padding: 12px !important;
+}
+
+.live-match-shell__secondary {
+  padding: 12px !important;
+  gap: 10px !important;
+}
+
+.clock-workspace {
+  gap: 12px !important;
+}
+
+.clock-workspace__domain {
+  padding: 14px 16px !important;
+  gap: 12px !important;
+}
+
+.clock-workspace__timer {
+  min-height: clamp(6.5rem, 16vh, 11rem) !important;
+  padding: 12px !important;
+}
+
+.clock-workspace__timer--game {
+  font-size: clamp(3.5rem, 9vw, 6.5rem) !important;
+}
+
+.clock-workspace__timer--shot {
+  font-size: clamp(3rem, 7vw, 5rem) !important;
+}
+
+/* 3. Readable Operator Badges, Role Pills & Match Action Buttons */
+.live-match-shell .ui-badge,
+.live-match-shell .ui-status-indicator,
+.live-match-shell .clock-workspace__state,
+.live-match-shell .cc-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.25;
+}
+
+.live-match-shell__context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-match-shell__context-actions a,
+.live-match-shell__context-actions button {
+  min-height: 44px;
+  padding-inline: 14px;
+  white-space: nowrap;
+}

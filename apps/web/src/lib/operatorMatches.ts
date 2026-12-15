@@ -6,7 +6,13 @@ import {
 } from "@basket-scoreboard/api-contracts";
 
 export function canAccessOperatorMatches(user: AuthenticatedUser | null) {
-  return user?.role === "ADMIN" || user?.role === "SCORER" || user?.role === "REFEREE";
+  return (
+    user?.role === "SUPER_ADMIN" ||
+    user?.role === "ADMIN" ||
+    user?.role === "SCORER" ||
+    user?.role === "REFEREE" ||
+    Boolean(user?.roles?.includes("SUPER_ADMIN") || user?.roles?.includes("ADMIN"))
+  );
 }
 
 export function canOperateMatchPermission(
@@ -14,7 +20,9 @@ export function canOperateMatchPermission(
   matchId: string,
   permission: PermissionCode
 ) {
-  if (!user?.permissions.includes(permission)) return false;
+  if (!user) return false;
+  if (user.role === "SUPER_ADMIN" || user.roles?.includes("SUPER_ADMIN")) return true;
+  if (!user.permissions.includes(permission)) return false;
   if (user.role === "ADMIN") return true;
 
   if (user.matchAssignments) {

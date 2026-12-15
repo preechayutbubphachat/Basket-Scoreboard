@@ -22,7 +22,13 @@ type MatchRow = RowDataPacket & {
 };
 
 export function canAccessOperatorMatches(user: AuthenticatedUser) {
-  return user.role === "ADMIN" || user.role === "SCORER" || user.role === "REFEREE";
+  return (
+    user.role === "SUPER_ADMIN" ||
+    user.role === "ADMIN" ||
+    user.role === "SCORER" ||
+    user.role === "REFEREE" ||
+    Boolean(user.roles?.includes("SUPER_ADMIN") || user.roles?.includes("ADMIN"))
+  );
 }
 
 function serializeDate(value: Date | string | null) {
@@ -69,7 +75,7 @@ async function serializeMatchesWithReadiness(pool: Pool, rows: MatchRow[]) {
 }
 
 export async function listOperatorMatches(pool: Pool, user: AuthenticatedUser) {
-  if (user.role === "ADMIN") {
+  if (user.role === "ADMIN" || user.role === "SUPER_ADMIN" || user.roles?.includes("SUPER_ADMIN")) {
     return listAdminMatches(pool);
   }
 

@@ -163,6 +163,6 @@ export function getScoreControlLinks(matchId: string, user: AuthenticatedUser | 
       href: buildOperatorMatchCorrectionsLink(matchId),
       label: "Open Corrections"
     },
-    adminMatches: user?.role === "ADMIN" ? { href: "/admin/matches", label: "Admin Match List" } : null
+    adminMatches: user?.role === "ADMIN" || user?.role === "SUPER_ADMIN" ? { href: "/admin/matches", label: "Admin Match List" } : null
   };
 }
