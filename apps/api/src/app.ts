@@ -23,6 +23,8 @@ import { registerRosterRoutes } from "./routes/rosterRoutes.js";
 import { registerRuleProfileRoutes } from "./routes/ruleProfileRoutes.js";
 import { registerTournamentRoutes } from "./routes/tournamentRoutes.js";
 import { registerTournamentTeamAthleteRoutes } from "./routes/tournamentTeamAthleteRoutes.js";
+import { registerLocalManualRoutes } from "./routes/localManualRoutes.js";
+import { registerUserTeamRoutes } from "./routes/userTeamRoutes.js";
 import { registerTeamAccountRoutes } from "./tournaments/teamAccounts.js";
 import { registerTournamentTeamManagementRoutes } from "./tournaments/tournamentTeamManagement.js";
 import {
@@ -77,6 +79,8 @@ export function buildApiApp(options: {
   registerUserDashboardRoutes(app, pool, auth);
   registerFinanceRoutes(app, pool, auth);
   registerTournamentTeamAthleteRoutes(app, pool, auth);
+  registerUserTeamRoutes(app, pool, auth);
+  registerLocalManualRoutes(app, pool, auth);
   registerSpaFallback(
     app,
     options.frontendDistDir ? { frontendDistDir: options.frontendDistDir } : {}

@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { Pool } from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
 import {
   createPermissionRequestSchema,
@@ -25,6 +26,13 @@ const loginSchema = z.object({
   email: z.string().email().max(255),
   password: z.string().min(1).max(500)
 });
+
+const updateUserRoleSchema = z
+  .object({
+    role: z.enum(["SUPER_ADMIN", "ADMIN", "OPERATOR", "COACH", "ATHLETE"]),
+    reason: z.string().trim().max(500).optional()
+  })
+  .strict();
 
 export function registerAuthRoutes(
   app: FastifyInstance,
@@ -76,6 +84,126 @@ export function registerAuthRoutes(
         ok: true,
         data: {
           user: serializeUser(request.user as AuthenticatedUser)
+        }
+      };
+    }
+  );
+
+  app.get(
+    "/api/v1/auth/session",
+    {
+      preHandler: [auth.requireAuth]
+    },
+    async (request) => {
+      const user = request.user as AuthenticatedUser;
+      return {
+        ok: true,
+        data: {
+          authenticated: true,
+          sessionId: user.sessionId ?? null,
+          user: serializeUser(user)
+        }
+      };
+    }
+  );
+
+  app.get(
+    "/api/v1/auth/users",
+    {
+      preHandler: [auth.requireAuth]
+    },
+    async (request, reply) => {
+      const actor = request.user as AuthenticatedUser;
+      if (actor.role !== "ADMIN" && actor.role !== "SUPER_ADMIN") {
+        return reply.status(403).send(apiError(reasonCodes.FORBIDDEN, "Admin role is required"));
+      }
+      const [rows] = await pool.query<RowDataPacket[]>(
+        "SELECT user_id, email, display_name, role, status, created_at FROM users ORDER BY created_at DESC"
+      );
+      const users = rows.map((row) => ({
+        userId: String(row.user_id),
+        email: row.email ? String(row.email) : null,
+        displayName: String(row.display_name ?? ""),
+        role: String(row.role),
+        status: String(row.status),
+        createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at ?? "")
+      }));
+      return {
+        ok: true,
+        data: { users }
+      };
+    }
+  );
+
+  app.patch<{ Params: { userId: string } }>(
+    "/api/v1/auth/users/:userId/role",
+    {
+      preHandler: [auth.requireAuth, auth.requireCsrf]
+    },
+    async (request, reply) => {
+      const actor = request.user as AuthenticatedUser;
+      if (actor.role !== "ADMIN" && actor.role !== "SUPER_ADMIN") {
+        return reply.status(403).send(apiError(reasonCodes.FORBIDDEN, "Admin role is required"));
+      }
+      const parsed = updateUserRoleSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.status(400).send(apiError(reasonCodes.VALIDATION_ERROR, "Invalid user role"));
+      }
+      const nextRole = parsed.data.role;
+      if (nextRole === "SUPER_ADMIN" && actor.role !== "SUPER_ADMIN") {
+        return reply
+          .status(403)
+          .send(apiError(reasonCodes.FORBIDDEN, "Only Super Admin can grant SUPER_ADMIN role"));
+      }
+      const [rows] = await pool.query<RowDataPacket[]>(
+        "SELECT user_id, email, display_name, role, status FROM users WHERE user_id = ? LIMIT 1",
+        [request.params.userId]
+      );
+      const target = rows[0];
+      if (!target) {
+        return reply.status(404).send(apiError(reasonCodes.VALIDATION_ERROR, "User not found"));
+      }
+      const previousRole = String(target.role);
+      if (previousRole === "SUPER_ADMIN" && actor.role !== "SUPER_ADMIN") {
+        return reply
+          .status(403)
+          .send(apiError(reasonCodes.FORBIDDEN, "Only Super Admin can modify a SUPER_ADMIN account"));
+      }
+
+      await pool.query("UPDATE users SET role = ? WHERE user_id = ?", [nextRole, request.params.userId]);
+
+      try {
+        await pool.query(
+          `INSERT INTO audit_logs (
+            audit_id, entity_type, entity_id, action, actor_user_id, actor_role, device_id,
+            old_value, new_value, reason, correlation_id
+          ) VALUES (?, 'USER', ?, 'USER_ROLE_UPDATED', ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            randomUUID(),
+            request.params.userId,
+            actor.userId,
+            actor.role,
+            actor.deviceId ?? "api",
+            JSON.stringify({ role: previousRole }),
+            JSON.stringify({ role: nextRole }),
+            parsed.data.reason ?? null,
+            randomUUID()
+          ]
+        );
+      } catch (auditErr) {
+        request.log.warn({ err: auditErr, userId: request.params.userId }, "Failed to append role change audit log");
+      }
+
+      return {
+        ok: true,
+        data: {
+          user: {
+            userId: String(target.user_id),
+            email: target.email ? String(target.email) : null,
+            displayName: String(target.display_name ?? ""),
+            role: nextRole,
+            status: String(target.status)
+          }
         }
       };
     }
