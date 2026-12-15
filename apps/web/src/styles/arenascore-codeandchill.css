@@ -1508,3 +1508,52 @@ html.light .zenyvo-nt-hex-badge .zenyvo-nt-hex-inner {
 [data-cc-motion="calm"] .cc-cmd-trigger:active {
   transform: none !important;
 }
+
+
+/* ==========================================================================
+   Pack 3 Standings Win% Sleek 6px Horizontal Progress Bar Polish
+   ========================================================================== */
+.finora-winrate-cell.cc-meter {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-end;
+  gap: 8px !important;
+  min-width: 112px;
+  white-space: nowrap;
+}
+
+.finora-winrate-cell.cc-meter .cc-meter__value,
+.finora-winrate-cell.cc-meter > span:first-child {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 13px;
+  min-width: 44px;
+  text-align: right;
+  line-height: 1;
+}
+
+.finora-winrate-track.cc-meter__track {
+  position: relative;
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 68px !important;
+  min-width: 56px !important;
+  max-width: 84px !important;
+  height: 6px !important;
+  min-height: 6px !important;
+  max-height: 6px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  background: rgba(148, 163, 184, 0.22) !important;
+  overflow: hidden !important;
+}
+
+.finora-winrate-track.cc-meter__track .finora-winrate-fill,
+.finora-winrate-track.cc-meter__track .cc-meter__fill {
+  display: block !important;
+  height: 100% !important;
+  min-height: 6px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(90deg, var(--cc-emerald), var(--cc-cyan)) !important;
+}

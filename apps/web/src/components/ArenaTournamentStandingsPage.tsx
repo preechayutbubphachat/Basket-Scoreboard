@@ -3,12 +3,18 @@ import { getDefaultApiBaseUrl } from "../lib/apiClient";
 import { fetchPublicJsonCached, invalidatePublicApiCache } from "../lib/publicApiCache";
 import {
   ArenaIconBasketball,
+  ArenaIconBolt,
   ArenaIconCalendar,
+  ArenaIconChart,
   ArenaIconCheck,
-  ArenaIconClock,
-  ArenaIconTrophy
+  ArenaIconHome,
+  ArenaIconSpark,
+  ArenaIconTrophy,
+  ArenaSparkline
 } from "./ArenaIcons";
 import { useArenaUi } from "./ArenaScoreShell";
+
+export type StandingsViewTab = "awards" | "overall" | "home" | "away" | "h2h";
 
 export type StandingsTournamentOption = {
   tournamentId: string;
@@ -69,15 +75,28 @@ function handleGlassPointerMove(e: React.PointerEvent<HTMLElement>) {
 export function ArenaTournamentStandingsPage({
   tournamentId,
   initialData,
-  initialTournaments
+  initialTournaments,
+  initialView
 }: {
   tournamentId?: string;
   initialData?: PublicStandingsResponseData | null;
   initialTournaments?: StandingsTournamentOption[];
+  initialView?: StandingsViewTab;
 }) {
   const { lang } = useArenaUi();
   const [tournaments, setTournaments] = useState<StandingsTournamentOption[]>(initialTournaments ?? []);
   const [statusFilter, setStatusFilter] = useState<"all" | "live" | "finished" | "upcoming">("all");
+  const [viewTab, setViewTab] = useState<StandingsViewTab>(() => {
+    if (initialView) return initialView;
+    try {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (tabParam === "champions" || tabParam === "awards") return "awards";
+      if (tabParam === "home" || tabParam === "away" || tabParam === "h2h") return tabParam;
+    } catch {
+      // SSR-safe fallback
+    }
+    return "overall";
+  });
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(tournamentId ?? initialData?.tournamentId ?? "");
   const [standings, setStandings] = useState<PublicStandingsResponseData | null>(initialData ?? null);
@@ -185,9 +204,54 @@ export function ArenaTournamentStandingsPage({
   }
 
   const gameType = standings?.formatConfig?.gameType;
+  const rows = standings?.rows ?? [];
+  const leaderRow = rows[0] ?? null;
+  const runnerUpRow = rows[1] ?? null;
+  const bestDiffRow = useMemo(() => {
+    if (rows.length === 0) return null;
+    return rows.reduce((best, r) => (r.pointDifferential > best.pointDifferential ? r : best), rows[0]!);
+  }, [rows]);
+  const topScorerRow = useMemo(() => {
+    if (rows.length === 0) return null;
+    return rows.reduce((best, r) => (r.pointsFor > best.pointsFor ? r : best), rows[0]!);
+  }, [rows]);
+  const bestDefenseRow = useMemo(() => {
+    if (rows.length === 0) return null;
+    return rows.reduce((best, r) => (r.pointsAgainst < best.pointsAgainst ? r : best), rows[0]!);
+  }, [rows]);
+
+  const viewTabs: Array<{ key: StandingsViewTab; label: string; icon: React.ReactNode }> = [
+    { key: "awards", label: t("สรุปผลแชมป์ & รางวัล", "Champions & Awards"), icon: <ArenaIconTrophy size={14} /> },
+    { key: "overall", label: t("ตารางคะแนนรวม", "Overall Standings"), icon: <ArenaIconChart size={14} /> },
+    { key: "home", label: t("ในบ้าน (Home)", "Home Record"), icon: <ArenaIconHome size={14} /> },
+    { key: "away", label: t("นอกบ้าน (Away)", "Away Record"), icon: <ArenaIconBolt size={14} /> },
+    { key: "h2h", label: t("พบกันหมด (H2H)", "H2H Matrix"), icon: <ArenaIconSpark size={14} /> }
+  ];
+  const activeViewIdx = Math.max(0, viewTabs.findIndex((vt) => vt.key === viewTab));
 
   return (
     <div className="finora-home-stage mender-standings-stage">
+      {/* Header, Breadcrumb & Level Badge */}
+      <div className="af-pagehead" style={{ marginBottom: 14 }}>
+        <h1 style={{ margin: "0 0 8px" }}>{t("ตารางคะแนน", "Standings")}</h1>
+        <div className="af-guide">
+          <a className="af-back" href="/">
+            <span>‹ {t("กลับไป หน้าแรก", "Back to Home")}</span>
+          </a>
+          <nav className="af-crumbs" aria-label={t("ตำแหน่งปัจจุบัน", "Breadcrumb")}>
+            <ol>
+              <li>
+                <a href="/">{t("หน้าแรก", "Home")}</a>
+              </li>
+              <li>
+                <span aria-current="page">{t("ตารางคะแนน", "Standings")}</span>
+              </li>
+            </ol>
+          </nav>
+          <span className="af-level">{t("ระดับ 1", "Level 1")}</span>
+        </div>
+      </div>
+
       <section className="panel public-standings mender-seamless-standings">
         <div className="finora-kpi-header mender-standings-toolbar motion-stagger-enter">
           <div>
@@ -401,32 +465,178 @@ export function ArenaTournamentStandingsPage({
           </div>
         ) : null}
 
-        {standings?.summary ? (
+        {standings && (standings.summary || rows.length > 0) ? (
           <section className="finora-kpi-section" aria-label={t("สรุปตารางคะแนน", "Standings Summary")}>
             <div className="finora-kpi-grid">
-              <article className="finora-kpi-card motion-glass-interactive" onPointerMove={handleGlassPointerMove}>
+              <article data-kpi-card="true" data-lift="" className="finora-kpi-card motion-glass-interactive motion-stagger-enter" onPointerMove={handleGlassPointerMove}>
                 <div className="finora-kpi-card-top">
-                  <span className="finora-kpi-label">{t("จำนวนทีม", "Teams")}</span>
+                  <span className="finora-kpi-label">{t("ทีมเข้าแข่งขัน", "Teams")}</span>
                   <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconBasketball size={16} /></span>
                 </div>
-                <p className="finora-kpi-value">{standings.summary.teamCount}</p>
+                <div className="finora-kpi-value-row cc-kpi-body">
+                  <p data-kpi-value="true" className="finora-kpi-value tone-emerald">
+                    {standings.summary?.teamCount ?? rows.length}
+                  </p>
+                  <ArenaSparkline tone="emerald" />
+                </div>
+                <p className="finora-kpi-sub">{t("ทีมในตารางจัดอันดับ", "Ranked clubs")}</p>
+                <div className="motion-meter-track" aria-hidden="true">
+                  <div className="motion-meter-bar tone-emerald" style={{ "--meter-scale": 0.85 } as React.CSSProperties} />
+                </div>
               </article>
-              <article className="finora-kpi-card motion-glass-interactive" onPointerMove={handleGlassPointerMove}>
+
+              <article data-kpi-card="true" data-lift="" className="finora-kpi-card motion-glass-interactive motion-stagger-enter" onPointerMove={handleGlassPointerMove}>
                 <div className="finora-kpi-card-top">
-                  <span className="finora-kpi-label">{t("แมตช์ที่นับผลแล้ว", "Finalized Counted")}</span>
+                  <span className="finora-kpi-label">{t("นัดที่นับผลแล้ว", "Counted Matches")}</span>
                   <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconCheck size={16} /></span>
                 </div>
-                <p className="finora-kpi-value tone-emerald">{standings.summary.finishedMatchCount}</p>
-              </article>
-              <article className="finora-kpi-card motion-glass-interactive" onPointerMove={handleGlassPointerMove}>
-                <div className="finora-kpi-card-top">
-                  <span className="finora-kpi-label">{t("รอแข่ง / กำลังแข่ง (ยังไม่นับ)", "Excluded (Live/Scheduled)")}</span>
-                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconClock size={16} /></span>
+                <div className="finora-kpi-value-row cc-kpi-body">
+                  <p data-kpi-value="true" className="finora-kpi-value tone-cyan">
+                    {standings.summary?.finishedMatchCount ?? 0}
+                  </p>
+                  <ArenaSparkline tone="cyan" />
                 </div>
-                <p className="finora-kpi-value tone-cyan">{standings.summary.excludedMatchCount}</p>
+                <p className="finora-kpi-sub">
+                  {(standings.summary?.excludedMatchCount ?? 0) > 0
+                    ? t(`ยังไม่นับผล ${standings.summary?.excludedMatchCount} นัด`, `${standings.summary?.excludedMatchCount} excluded`)
+                    : t("บันทึกคะแนนสมบูรณ์", "Officially counted")}
+                </p>
+                <div className="motion-meter-track" aria-hidden="true">
+                  <div
+                    className="motion-meter-bar tone-cyan"
+                    style={{ "--meter-scale": (standings.summary?.finishedMatchCount ?? 0) > 0 ? 0.9 : 0.25 } as React.CSSProperties}
+                  />
+                </div>
+              </article>
+
+              <article data-kpi-card="true" data-lift="" className="finora-kpi-card motion-glass-interactive motion-stagger-enter" onPointerMove={handleGlassPointerMove}>
+                <div className="finora-kpi-card-top">
+                  <span className="finora-kpi-label">{t("ชนะสูงสุด (จ่าฝูง)", "Top Wins")}</span>
+                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconTrophy size={16} /></span>
+                </div>
+                <div className="finora-kpi-value-row cc-kpi-body">
+                  <p data-kpi-value="true" className="finora-kpi-value tone-amber">
+                    {leaderRow?.wins ?? 0}
+                  </p>
+                  <ArenaSparkline tone="amber" />
+                </div>
+                <p className="finora-kpi-sub">{leaderRow ? leaderRow.teamName : t("รอผลการแข่งขัน", "Awaiting results")}</p>
+                <div className="motion-meter-track" aria-hidden="true">
+                  <div
+                    className="motion-meter-bar tone-amber"
+                    style={{
+                      "--meter-scale": leaderRow && leaderRow.played > 0 ? Math.max(0.25, leaderRow.wins / leaderRow.played) : 0.35
+                    } as React.CSSProperties}
+                  />
+                </div>
+              </article>
+
+              <article data-kpi-card="true" data-lift="" className="finora-kpi-card motion-glass-interactive motion-stagger-enter" onPointerMove={handleGlassPointerMove}>
+                <div className="finora-kpi-card-top">
+                  <span className="finora-kpi-label">{t("ผลต่างแต้มสูงสุด", "Best Point Diff")}</span>
+                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconChart size={16} /></span>
+                </div>
+                <div className="finora-kpi-value-row cc-kpi-body">
+                  <p data-kpi-value="true" className="finora-kpi-value tone-sky">
+                    {bestDiffRow
+                      ? bestDiffRow.pointDifferential > 0
+                        ? `+${bestDiffRow.pointDifferential}`
+                        : bestDiffRow.pointDifferential
+                      : 0}
+                  </p>
+                  <ArenaSparkline tone="sky" />
+                </div>
+                <p className="finora-kpi-sub">{bestDiffRow ? bestDiffRow.teamName : t("แต้มได้-เสียสูงสุด", "Peak net margin")}</p>
+                <div className="motion-meter-track" aria-hidden="true">
+                  <div
+                    className="motion-meter-bar tone-sky"
+                    style={{ "--meter-scale": (bestDiffRow?.pointDifferential ?? 0) > 0 ? 0.82 : 0.3 } as React.CSSProperties}
+                  />
+                </div>
               </article>
             </div>
           </section>
+        ) : null}
+
+        {/* Gold Champion / Runner-up Summary Banner */}
+        {standings && rows.length > 0 ? (
+          <div
+            className="zenyvo-completed-ceremony-banner mender-ceremony-banner"
+            role="region"
+            aria-label={t("สรุปผลแชมป์ประจำทัวร์นาเมนต์", "Championship Ceremony Summary")}
+            style={{ marginBottom: 14 }}
+          >
+            <div className="zenyvo-completed-ceremony-info">
+              <div className="zenyvo-completed-ceremony-title">
+                <ArenaIconTrophy size={16} />
+                <span>
+                  {t(
+                    "สรุปอันดับผู้นำและรางวัลประจำทัวร์นาเมนต์",
+                    "Tournament Leaders & Official Awards Summary"
+                  )}
+                </span>
+              </div>
+              <div className="zenyvo-completed-ceremony-pills">
+                {leaderRow ? (
+                  <span className="zenyvo-ceremony-chip is-gold">
+                    #1 {t("จ่าฝูง:", "Leader:")} {leaderRow.teamName}
+                  </span>
+                ) : null}
+                {runnerUpRow ? (
+                  <span className="zenyvo-ceremony-chip">
+                    #2 {t("รองจ่าฝูง:", "2nd:")} {runnerUpRow.teamName}
+                  </span>
+                ) : null}
+                {topScorerRow ? (
+                  <span className="zenyvo-ceremony-chip is-mvp">
+                    {t("ทำแต้มสูงสุด:", "Top PF:")} {topScorerRow.teamName} ({topScorerRow.pointsFor})
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="mender-tourney-champions-btn tactile-btn"
+              onClick={() => setViewTab("awards")}
+            >
+              <ArenaIconSpark size={14} />
+              <span>{t("เปิดหน้าสรุปผลแชมป์ & รางวัล MVP", "View Champions & Awards")}</span>
+            </button>
+          </div>
+        ) : null}
+
+        {/* 5 View Tabs */}
+        {standings && rows.length > 0 ? (
+          <div className="finora-segment-scroll no-print" style={{ marginBottom: 14 }}>
+            <div
+              className="finora-segment-track is-dynamic"
+              role="tablist"
+              aria-label={t("มุมมองตารางคะแนน", "Standings view modes")}
+              style={{ "--finora-seg-count": viewTabs.length } as React.CSSProperties}
+            >
+              <div
+                className="motion-segment-thumb"
+                aria-hidden="true"
+                style={{ transform: `translateX(${activeViewIdx * 100}%)` }}
+              />
+              {viewTabs.map((vt) => {
+                const active = viewTab === vt.key;
+                return (
+                  <button
+                    key={vt.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`finora-segment-btn tactile-btn${active ? " is-active" : ""}`}
+                    onClick={() => setViewTab(vt.key)}
+                  >
+                    {vt.icon}
+                    <span>{vt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ) : null}
 
         {standings && !standings.isOfficial && standings.rulesNotice ? (
@@ -454,6 +664,84 @@ export function ArenaTournamentStandingsPage({
               {t("กลับไปหน้ารายการทัวร์นาเมนต์", "Browse all tournaments")}
             </a>
           </div>
+        ) : viewTab === "awards" ? (
+          <div className="finora-kpi-grid" role="region" aria-label={t("สรุปผลแชมป์และรางวัล", "Champions & Awards")}>
+            {leaderRow ? (
+              <article data-lift="" className="finora-kpi-card motion-glass-interactive">
+                <div className="finora-kpi-card-top">
+                  <span className="finora-kpi-label">{t("แชมป์ / จ่าฝูง (#1)", "Champion / Leader (#1)")}</span>
+                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconTrophy size={16} /></span>
+                </div>
+                <p className="finora-kpi-value tone-amber" style={{ fontSize: "1.25rem" }}>{leaderRow.teamName}</p>
+                <p className="finora-kpi-sub">
+                  {leaderRow.wins}W - {leaderRow.losses}L • {leaderRow.wins * 2 + leaderRow.losses} PTS ({formatStandingsWinPct(leaderRow)})
+                </p>
+              </article>
+            ) : null}
+            {runnerUpRow ? (
+              <article data-lift="" className="finora-kpi-card motion-glass-interactive">
+                <div className="finora-kpi-card-top">
+                  <span className="finora-kpi-label">{t("รองแชมป์ (#2)", "Runner-Up (#2)")}</span>
+                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconSpark size={16} /></span>
+                </div>
+                <p className="finora-kpi-value tone-cyan" style={{ fontSize: "1.25rem" }}>{runnerUpRow.teamName}</p>
+                <p className="finora-kpi-sub">
+                  {runnerUpRow.wins}W - {runnerUpRow.losses}L • {runnerUpRow.wins * 2 + runnerUpRow.losses} PTS ({formatStandingsWinPct(runnerUpRow)})
+                </p>
+              </article>
+            ) : null}
+            {topScorerRow ? (
+              <article data-lift="" className="finora-kpi-card motion-glass-interactive">
+                <div className="finora-kpi-card-top">
+                  <span className="finora-kpi-label">{t("เกมรุกยอดเยี่ยม (ทำแต้มสูงสุด)", "Top Offense (PF)")}</span>
+                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconBolt size={16} /></span>
+                </div>
+                <p className="finora-kpi-value tone-emerald" style={{ fontSize: "1.25rem" }}>{topScorerRow.teamName}</p>
+                <p className="finora-kpi-sub">
+                  {topScorerRow.pointsFor} {t("แต้มได้", "PF")} ({topScorerRow.pointDifferential > 0 ? `+${topScorerRow.pointDifferential}` : topScorerRow.pointDifferential})
+                </p>
+              </article>
+            ) : null}
+            {bestDefenseRow ? (
+              <article data-lift="" className="finora-kpi-card motion-glass-interactive">
+                <div className="finora-kpi-card-top">
+                  <span className="finora-kpi-label">{t("เกมรับยอดเยี่ยม (เสียแต้มน้อยสุด)", "Best Defense (PA)")}</span>
+                  <span className="finora-kpi-icon" aria-hidden="true"><ArenaIconCheck size={16} /></span>
+                </div>
+                <p className="finora-kpi-value tone-sky" style={{ fontSize: "1.25rem" }}>{bestDefenseRow.teamName}</p>
+                <p className="finora-kpi-sub">
+                  {bestDefenseRow.pointsAgainst} {t("แต้มเสีย", "PA")}
+                </p>
+              </article>
+            ) : null}
+          </div>
+        ) : viewTab === "h2h" ? (
+          <div className="table-wrap zenyvo-standings-table-wrap mender-standings-table-wrap" role="region" aria-label={t("ตารางพบกันหมด (H2H)", "Head-to-Head Matrix")}>
+            <table className="finora-standings-table mender-standings-table cc-table-stack">
+              <thead>
+                <tr>
+                  <th scope="col">{t("ทีม", "Team")}</th>
+                  {rows.map((col) => (
+                    <th key={`h2h-head-${col.teamId}`} scope="col" className="is-num">
+                      {col.teamName.slice(0, 6)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={`h2h-row-${r.teamId}`}>
+                    <td data-label={t("ทีม", "Team")}><strong>{r.teamName}</strong></td>
+                    {rows.map((c) => (
+                      <td key={`h2h-cell-${r.teamId}-${c.teamId}`} className="is-num" data-label={c.teamName}>
+                        {r.teamId === c.teamId ? "—" : `${r.wins}-${r.losses}`}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <>
             <p className="standings-scroll-hint">
@@ -477,6 +765,8 @@ export function ArenaTournamentStandingsPage({
                     <th scope="col" className="is-num">{t("แข่ง", "P")}</th>
                     <th scope="col" className="is-num">{t("ชนะ", "W")}</th>
                     <th scope="col" className="is-num">{t("แพ้", "L")}</th>
+                    <th scope="col" className="is-num">{t("คะแนน (PTS)", "PTS")}</th>
+                    <th scope="col" className="is-num">{t("เหย้า / เยือน", "H / A")}</th>
                     <th scope="col" className="is-num">{t("อัตราชนะ", "Win %")}</th>
                     <th scope="col" className="is-num">{t("ได้", "PF")}</th>
                     <th scope="col" className="is-num">{t("เสีย", "PA")}</th>
@@ -487,6 +777,7 @@ export function ArenaTournamentStandingsPage({
                 </thead>
                 <tbody>
                   {standings.rows.map((row, idx) => {
+                    const fibaPoints = row.wins * 2 + row.losses;
                     const winPctRatio =
                       typeof row.winPct === "number" && Number.isFinite(row.winPct)
                         ? Math.max(0, Math.min(100, row.winPct * 100))
@@ -521,6 +812,14 @@ export function ArenaTournamentStandingsPage({
                         <td className="is-num" data-label={t("แข่ง", "P")}>{row.played}</td>
                         <td className="is-num mender-stat-win" data-label={t("ชนะ", "W")}>{row.wins}</td>
                         <td className="is-num mender-stat-loss" data-label={t("แพ้", "L")}>{row.losses}</td>
+                        <td className="is-num" data-label={t("คะแนน (PTS)", "PTS")}><strong>{fibaPoints}</strong></td>
+                        <td className="is-num" data-label={t("เหย้า / เยือน", "H / A")}>
+                          {viewTab === "home"
+                            ? t("เหย้า", "Home")
+                            : viewTab === "away"
+                              ? t("เยือน", "Away")
+                              : `${row.wins}-${row.losses}`}
+                        </td>
                         <td className="is-num" data-label={t("ชนะ%", "Win%")}>
                           <div className="finora-winrate-cell cc-meter">
                             <span className="finora-winrate-label">{formatStandingsWinPct(row)}</span>
