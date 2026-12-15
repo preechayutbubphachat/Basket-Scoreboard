@@ -3,7 +3,6 @@ import { useCurrentUser } from "../auth/AuthProvider";
 import { getDefaultApiBaseUrl } from "../lib/apiClient";
 import { fetchPublicJsonCached } from "../lib/publicApiCache";
 import {
-  ArenaHexBadge,
   ArenaIconBasketball,
   ArenaIconBolt,
   ArenaIconBuilding,
@@ -13,7 +12,9 @@ import {
   ArenaIconClock,
   ArenaIconGlobe,
   ArenaIconLive,
+  ArenaIconMoon,
   ArenaIconSpark,
+  ArenaIconSun,
   ArenaIconTrophy,
   ArenaSparkline
 } from "./ArenaIcons";
@@ -429,12 +430,13 @@ export function ArenaScoreHomePage({
             <div className="zenyvo-staff-banner__content">
               <div className="zenyvo-staff-banner__badge">
                 <span className="zenyvo-pulse-dot" aria-hidden="true" />
+                <ArenaIconSpark size={14} />
                 <span>
                   {currentUser.role === "SUPER_ADMIN"
-                    ? t("👑 ซูเปอร์แอดมิน (Super Admin)", "👑 Super Admin")
+                    ? t("ซูเปอร์แอดมิน (Super Admin)", "Super Admin")
                     : currentUser.role === "ADMIN"
-                      ? t("🛡️ ผู้ดูแลระบบ (Admin)", "🛡️ Admin")
-                      : t("📋 กรรมการประจำโต๊ะ (Table Referee)", "📋 Table Referee")}
+                      ? t("ผู้ดูแลระบบ (Admin)", "Admin")
+                      : t("กรรมการประจำโต๊ะ (Table Referee)", "Table Referee")}
                 </span>
               </div>
               <div className="zenyvo-staff-banner__info">
@@ -448,13 +450,17 @@ export function ArenaScoreHomePage({
               </div>
             </div>
             <div className="zenyvo-staff-banner__actions">
-              <a href="/operator/matches" className="button-link zenyvo-btn-display">
-                <span>🎮</span>
+              <a href="/operator/matches" className="button-link zenyvo-btn-display tactile-btn">
+                <ArenaIconLive size={15} />
                 <span>{t("นัดที่ดูแล (Operator Room)", "Operator Room")}</span>
               </a>
-              <a href="/admin/matches" className="button-link secondary">
-                <span>⚙️</span>
-                <span>{t("จัดการแมตช์", "Manage Matches")}</span>
+              <a href="/admin/matches" className="button-link secondary tactile-btn">
+                <ArenaIconBasketball size={15} />
+                <span>{t("จัดการแมตช์ (Matches)", "Manage Matches")}</span>
+              </a>
+              <a href="/admin" className="button-link secondary tactile-btn">
+                <ArenaIconTrophy size={15} />
+                <span>{t("ศูนย์แอดมิน (Admin Hub)", "Admin Hub")}</span>
               </a>
             </div>
           </aside>
@@ -501,13 +507,12 @@ export function ArenaScoreHomePage({
         >
           <a
             href="/public/tournaments"
+            data-lift=""
             className="zenyvo-nt-feature-card glow-blue motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            <div className="zenyvo-nt-hex-badge hex-blue" aria-hidden="true">
+            <div className="zenyvo-nt-hex-badge hex-blue cc-hex-badge is-blue" aria-hidden="true">
               <div className="zenyvo-nt-hex-inner">
-                <ArenaHexBadge tone="blue">
-                  <ArenaIconBuilding size={20} />
-                </ArenaHexBadge>
+                <ArenaIconBuilding size={20} />
               </div>
             </div>
             <h3 className="zenyvo-nt-feature-title">{t("แมตช์เด่นประจำวัน", "Daily Featured Matches")}</h3>
@@ -521,13 +526,12 @@ export function ArenaScoreHomePage({
 
           <a
             href="/public/tournaments"
+            data-lift=""
             className="zenyvo-nt-feature-card glow-purple motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            <div className="zenyvo-nt-hex-badge hex-purple" aria-hidden="true">
+            <div className="zenyvo-nt-hex-badge hex-purple cc-hex-badge is-purple" aria-hidden="true">
               <div className="zenyvo-nt-hex-inner">
-                <ArenaHexBadge tone="purple">
-                  <ArenaIconBolt size={20} />
-                </ArenaHexBadge>
+                <ArenaIconBolt size={20} />
               </div>
             </div>
             <h3 className="zenyvo-nt-feature-title">{t("โปรแกรมการแข่งขัน", "Upcoming Matches")}</h3>
@@ -541,13 +545,12 @@ export function ArenaScoreHomePage({
 
           <a
             href="/public/standings"
+            data-lift=""
             className="zenyvo-nt-feature-card glow-emerald motion-glass-interactive motion-stagger-enter tactile-btn"
           >
-            <div className="zenyvo-nt-hex-badge hex-emerald" aria-hidden="true">
+            <div className="zenyvo-nt-hex-badge hex-emerald cc-hex-badge is-emerald" aria-hidden="true">
               <div className="zenyvo-nt-hex-inner">
-                <ArenaHexBadge tone="emerald">
-                  <ArenaIconChart size={20} />
-                </ArenaHexBadge>
+                <ArenaIconChart size={20} />
               </div>
             </div>
             <h3 className="zenyvo-nt-feature-title">{t("สถิติ & ตารางคะแนน", "Standings & Stats")}</h3>
@@ -585,55 +588,22 @@ export function ArenaScoreHomePage({
                 aria-pressed={theme === "light"}
                 onClick={toggleTheme}
               >
-                <span className="motion-theme-icon-wrap" aria-hidden="true">
-                  <svg
-                    className={`motion-theme-icon ${theme === "light" ? "is-active" : "is-inactive-sun"}`}
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2" />
-                    <path d="M12 20v2" />
-                    <path d="m4.93 4.93 1.41 1.41" />
-                    <path d="m17.66 17.66 1.41 1.41" />
-                    <path d="M2 12h2" />
-                    <path d="M20 12h2" />
-                    <path d="m6.34 17.66-1.41 1.41" />
-                    <path d="m19.07 4.93-1.41 1.41" />
-                  </svg>
-                  <svg
-                    className={`motion-theme-icon ${theme === "dark" ? "is-active" : "is-inactive-moon"}`}
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                  </svg>
-                </span>
+                {theme === "dark" ? <ArenaIconSun size={15} /> : <ArenaIconMoon size={15} />}
                 <span>{theme === "dark" ? t("โหมดกลางวัน", "Daylight") : t("โหมดกลางคืน", "Night Mode")}</span>
               </button>
               <a className="finora-header-cta is-primary tactile-btn" href="/public/tournaments">
+                <ArenaIconCalendar size={15} />
                 <span>{t("ดูโปรแกรมและจอสด", "Live Schedule & Display")}</span>
               </a>
               <a className="finora-header-cta is-secondary tactile-btn" href="/public/standings">
+                <ArenaIconChart size={15} />
                 <span>{t("ตารางคะแนน", "Standings")}</span>
               </a>
             </div>
           </div>
 
           <div className="finora-kpi-grid">
-            <div data-kpi-card="true" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
+            <div data-kpi-card="true" data-lift="" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("ทัวร์นาเมนต์", "Tournaments")}</span>
                 <span className="finora-kpi-icon" aria-hidden="true">
@@ -652,7 +622,7 @@ export function ArenaScoreHomePage({
               </div>
             </div>
 
-            <div data-kpi-card="true" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
+            <div data-kpi-card="true" data-lift="" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("กำลังแข่งสด", "Live Now")}</span>
                 <span className="finora-kpi-icon" aria-hidden="true">
@@ -671,7 +641,7 @@ export function ArenaScoreHomePage({
               </div>
             </div>
 
-            <div data-kpi-card="true" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
+            <div data-kpi-card="true" data-lift="" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("แมตช์ทั้งหมด", "Total Matches")}</span>
                 <span className="finora-kpi-icon" aria-hidden="true">
@@ -690,7 +660,7 @@ export function ArenaScoreHomePage({
               </div>
             </div>
 
-            <div data-kpi-card="true" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
+            <div data-kpi-card="true" data-lift="" className="finora-kpi-card motion-glass-interactive motion-stagger-enter">
               <div className="finora-kpi-card-top">
                 <span className="finora-kpi-label">{t("แข่งจบแล้ว", "Finished")}</span>
                 <span className="finora-kpi-icon" aria-hidden="true">
@@ -791,6 +761,7 @@ export function ArenaScoreHomePage({
                 return (
                   <article
                     key={item.tournamentId}
+                    data-lift=""
                     className="match-card zenyvo-tournament-card mender-tourney-card motion-glass-interactive motion-stagger-enter"
                     data-status={statusTag}
                   >
@@ -1153,7 +1124,7 @@ export function ArenaScoreHomePage({
                   const awayName = m.awayTeamName || "Away";
                   const showScore = isLive(m.status) || isFinished(m.status);
                   return (
-                    <article key={m.matchId} className="cc-match-card">
+                    <article key={m.matchId} data-lift="" className="cc-match-card">
                       <div className="cc-match-card__meta">
                         <span className="finora-kpi-sub">{m.tournamentName || "Tournament"}</span>
                         <span className="finora-live-badge">{m.status}</span>

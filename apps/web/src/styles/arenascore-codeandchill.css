@@ -1272,3 +1272,180 @@ html.light .cc-sparkline {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+
+/* ==========================================================================
+   CodeAndChill Visual Elevation & Zero-Overflow Polish (Drivora + Core)
+   ========================================================================== */
+
+/* 1. Zero Horizontal Overflow & Compact 1024px–1280px Topbar Breathing Room */
+.af-root,
+.af-main {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+.af-topbar {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (min-width: 768px) and (max-width: 1320px) {
+  .af-topbar {
+    gap: 8px;
+    padding-inline: 12px !important;
+  }
+
+  .af-topbar .mender-top-nav {
+    padding: 3px 4px;
+  }
+
+  .af-topbar .mender-top-nav__link {
+    padding-inline: 10px !important;
+    font-size: 0.8125rem;
+  }
+
+  .af-topbar .mender-top-actions {
+    gap: 6px;
+  }
+
+  .af-topbar .af-account {
+    max-width: 185px;
+    padding-inline: 8px !important;
+  }
+}
+
+/* 2. Drivora Frosted Glass & Specular Elevation on Core Cards */
+.finora-kpi-card,
+.zenyvo-nt-card,
+.cc-match-card,
+.mender-tourney-card,
+.finora-allocation-card {
+  box-shadow:
+    inset 0 1px 0 var(--cc-glass-hi, rgba(255, 255, 255, 0.08)),
+    inset 0 0 0 1px var(--cc-rim),
+    var(--cc-shadow);
+  transition:
+    transform 0.42s var(--cc-ease),
+    box-shadow 0.42s var(--cc-ease),
+    border-color 0.3s var(--cc-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .finora-kpi-card:hover,
+  .zenyvo-nt-card:hover,
+  .cc-match-card:hover,
+  .mender-tourney-card:hover,
+  .finora-allocation-card:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 0 0 1px var(--cc-emerald-rim),
+      0 14px 36px -18px rgba(16, 185, 129, 0.28),
+      var(--cc-shadow);
+  }
+}
+
+/* 3. Button Tactile Polish (.finora-header-cta, .tactile-btn, .cc-cmd-trigger) */
+.finora-header-cta,
+.tactile-btn,
+.cc-cmd-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition:
+    transform 0.18s var(--cc-ease),
+    background-color 0.22s var(--cc-ease),
+    box-shadow 0.22s var(--cc-ease),
+    border-color 0.22s var(--cc-ease),
+    color 0.22s var(--cc-ease);
+}
+
+.finora-header-cta.is-primary {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 22px -10px rgba(16, 185, 129, 0.48);
+}
+
+.finora-header-cta:active,
+.tactile-btn:active,
+.cc-cmd-trigger:active {
+  transform: scale(0.98);
+}
+
+/* 4. Single-Hex Clean Styling (No Double Nested Borders) */
+.zenyvo-nt-hex-badge {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  border: 0 !important;
+  outline: 0 !important;
+}
+
+.zenyvo-nt-hex-badge .zenyvo-nt-hex-inner {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.zenyvo-nt-hex-badge .cc-hex-badge__frame {
+  display: none;
+}
+
+.zenyvo-nt-hex-badge.hex-blue {
+  filter: drop-shadow(0 6px 14px rgba(56, 189, 248, 0.34));
+}
+
+.zenyvo-nt-hex-badge.hex-purple {
+  filter: drop-shadow(0 6px 14px rgba(168, 85, 247, 0.34));
+}
+
+.zenyvo-nt-hex-badge.hex-emerald {
+  filter: drop-shadow(0 6px 14px rgba(16, 185, 129, 0.36));
+}
+
+/* Reduced-Motion & Calm-Motion Gate for Elevation & Tactile Press */
+@media (prefers-reduced-motion: reduce) {
+  .finora-kpi-card,
+  .zenyvo-nt-card,
+  .cc-match-card,
+  .mender-tourney-card,
+  .finora-allocation-card,
+  .finora-header-cta,
+  .tactile-btn {
+    transition-duration: 0.001ms !important;
+  }
+
+  .finora-kpi-card:hover,
+  .zenyvo-nt-card:hover,
+  .cc-match-card:hover,
+  .mender-tourney-card:hover,
+  .finora-allocation-card:hover,
+  .finora-header-cta:active,
+  .tactile-btn:active,
+  .cc-cmd-trigger:active {
+    transform: none !important;
+  }
+}
+
+[data-cc-motion="calm"] .finora-kpi-card,
+[data-cc-motion="calm"] .zenyvo-nt-card,
+[data-cc-motion="calm"] .cc-match-card,
+[data-cc-motion="calm"] .mender-tourney-card,
+[data-cc-motion="calm"] .finora-allocation-card,
+[data-cc-motion="calm"] .finora-header-cta,
+[data-cc-motion="calm"] .tactile-btn {
+  transition-duration: 0.001ms !important;
+}
+
+[data-cc-motion="calm"] .finora-kpi-card:hover,
+[data-cc-motion="calm"] .zenyvo-nt-card:hover,
+[data-cc-motion="calm"] .cc-match-card:hover,
+[data-cc-motion="calm"] .mender-tourney-card:hover,
+[data-cc-motion="calm"] .finora-allocation-card:hover,
+[data-cc-motion="calm"] .finora-header-cta:active,
+[data-cc-motion="calm"] .tactile-btn:active,
+[data-cc-motion="calm"] .cc-cmd-trigger:active {
+  transform: none !important;
+}

@@ -675,61 +675,6 @@ export function ArenaScoreShell({
                 </button>
               </div>
 
-              <button
-                type="button"
-                className="af-theme-toggle finora-theme-toggle-btn tactile-btn"
-                aria-pressed={theme === "light"}
-                aria-label={
-                  theme === "dark"
-                    ? t("สลับเป็นโหมดกลางวัน (Daylight)", "Switch to Daylight mode")
-                    : t("สลับเป็นโหมดกลางคืน (Dusk)", "Switch to Night mode")
-                }
-                title={theme === "dark" ? t("สลับเป็นโหมดกลางวัน", "Daylight mode") : t("สลับเป็นโหมดกลางคืน", "Night mode")}
-                onClick={(event) =>
-                  setTheme(theme === "dark" ? "light" : "dark", { clientX: event.clientX, clientY: event.clientY })
-                }
-              >
-                <span className="motion-theme-icon-wrap" aria-hidden="true">
-                  <svg
-                    className={`motion-theme-icon ${theme === "light" ? "is-active" : "is-inactive-sun"}`}
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2" />
-                    <path d="M12 20v2" />
-                    <path d="m4.93 4.93 1.41 1.41" />
-                    <path d="m17.66 17.66 1.41 1.41" />
-                    <path d="M2 12h2" />
-                    <path d="M20 12h2" />
-                    <path d="m6.34 17.66-1.41 1.41" />
-                    <path d="m19.07 4.93-1.41 1.41" />
-                  </svg>
-                  <svg
-                    className={`motion-theme-icon ${theme === "dark" ? "is-active" : "is-inactive-moon"}`}
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                  </svg>
-                </span>
-                <span className="af-theme-toggle__label">
-                  {theme === "dark" ? t("กลางคืน", "Night") : t("กลางวัน", "Day")}
-                </span>
-              </button>
-
               {showAdminTools ? (
                 <button
                   type="button"
