@@ -1701,3 +1701,27 @@ html.light .zenyvo-nt-hex-badge .zenyvo-nt-hex-inner {
   padding-inline: 14px;
   white-space: nowrap;
 }
+
+
+/* --- Score Control 3-Column Symmetrical Desktop Grid --- */
+.score-workspace__domains {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .score-workspace__domains {
+    grid-template-columns: minmax(0, 1.05fr) minmax(260px, 0.9fr) minmax(0, 1.05fr) !important;
+  }
+}
+
+.score-workspace__match-summary {
+  min-width: 0;
+}
+
+.score-workspace__recent-events {
+  max-height: 440px;
+  overflow-y: auto;
+}

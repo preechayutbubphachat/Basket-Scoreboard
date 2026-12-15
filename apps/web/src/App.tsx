@@ -54,8 +54,7 @@ import { ArenaPublicTournamentsPage } from "./components/ArenaPublicTournamentsP
 import { ArenaTournamentSchedulePage } from "./components/ArenaTournamentSchedulePage";
 import { ArenaTournamentStandingsPage } from "./components/ArenaTournamentStandingsPage";
 import { ArenaLoginPage } from "./components/ArenaLoginPage";
-import { ScoreWorkspace } from "./components/ScoreWorkspace";
-import { ScoreControlWorkspace, type ScoreControlPlayer, type ScoreControlRecentEvent } from "./components/ScoreControlWorkspace";
+import { ScoreControlWorkspace as ScoreWorkspace, type ScoreControlPlayer, type ScoreControlRecentEvent } from "./components/ScoreControlWorkspace";
 import { buildScoreWorkspaceFacts } from "./lib/scoreWorkspaceFacts";
 import { ScoreCorrectionWorkspace } from "./components/ScoreCorrectionWorkspace";
 import { PublicDisplayShell } from "./components/PublicDisplayShell";
@@ -3691,6 +3690,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
   const [projection, setProjection] = useState<ScoreboardProjection | null>(null);
   const clockNowMs = useLiveClockNow(Boolean(projection?.gameClock?.running || projection?.shotClock?.running));
   const [rosters, setRosters] = useState<MatchRostersResponse | null>(null);
+  const [recentScoreEvents, setRecentScoreEvents] = useState<ScoreControlRecentEvent[]>([]);
   const [effectiveAccess, setEffectiveAccess] = useState<EffectiveMatchAccess | null>(null);
   const [accessPhase, setAccessPhase] = useState<"loading" | "ready" | "error">("loading");
   const [selectedPlayers, setSelectedPlayers] = useState<Record<ScoreControlTeamSide, string>>({ HOME: "", AWAY: "" });
@@ -3948,6 +3948,21 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
         selectedPlayerId: selectedPlayers[panel.teamSide]
       }))
     : [];
+  useEffect(() => {
+    if (!projection || !accessState.canRead) return;
+    let cancelled = false;
+    void fetch(`${getDefaultApiBaseUrl()}/matches/${encodeURIComponent(matchId)}/recent-actions`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { data?: { items?: ScoreControlRecentEvent[] } } | null) => {
+        if (!cancelled && Array.isArray(json?.data?.items)) {
+          setRecentScoreEvents(json.data.items);
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [accessState.canRead, matchId, projection?.currentSeq]);
+
+  const correctionBlocked = Boolean(scoreQueue.activeIntent || scoreQueue.queuedIntents.length > 0 || scoreQueue.pauseReason);
   const displayName = currentUser?.displayName ?? currentUser?.email ?? currentUser?.userId ?? "Authenticated user";
 
   async function onLogout(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -4019,7 +4034,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
               {isFinishedMatchStatus(projection.status) ? (
                 <Notice tone="error" text={finishedMatchLiveControlWarning} />
               ) : null}
-              <ScoreControlWorkspace
+              <ScoreWorkspace
                 homeTeamName={projection.homeTeamName ?? "Home"}
                 awayTeamName={projection.awayTeamName ?? "Away"}
                 homeScore={projection.homeScore}
@@ -4043,7 +4058,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
                   jerseyNumber: p.jerseyNumberSnapshot,
                   isStarter: p.isStarter
                 }))}
-                recentEvents={[] as ScoreControlRecentEvent[]}
+                recentEvents={recentScoreEvents}
                 onScore={(teamSide, points, _mode, playerId) => {
                   if (playerId !== undefined) {
                     setSelectedPlayers((prev) => ({ ...prev, [teamSide]: playerId ?? "" }));
@@ -4051,9 +4066,11 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
                   enqueueScoreIntent(teamSide, points as ScoreControlPoint);
                 }}
                 onEditScoreEvent={() => {
+                  if (correctionBlocked) return;
                   if (correctionNavigationItem) navigate(correctionNavigationItem.href);
                 }}
                 onVoidScoreEvent={() => {
+                  if (correctionBlocked) return;
                   if (correctionNavigationItem) navigate(correctionNavigationItem.href);
                 }}
                 onToggleStarter={(teamSide, playerId, currentlyStarter) => {
@@ -4063,33 +4080,13 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
                   void api.removeLineupStarter(matchId, teamSide, outgoingPlayerId).then(() => api.selectLineupStarter(matchId, teamSide, incomingPlayerId)).then(() => api.getMatchRosters(matchId).then(setRosters)).catch(() => undefined);
                 }}
               />
-              <ScoreWorkspace
-                commandPending={false}
-                {...(scoreMatchFacts ? { matchFacts: scoreMatchFacts } : {})}
-                connectionLabel={getRealtimeConnectionLabel(realtimeState)}
-                controlsEnabled={canUseLiveMatchControls(projection, canSubmitScore, false) && !scoreQueue.pauseReason}
-                scoreControlsVisible={canSubmitScore}
-                correctionEntry={accessState.canRequestCorrection && correctionNavigationItem ? {
-                  blocked: Boolean(scoreQueue.activeIntent || scoreQueue.queuedIntents.length > 0 || scoreQueue.pauseReason),
-                  blockedDetail: "Score actions are active or queued. Finish, resume, or discard them before opening corrections.",
-                  href: correctionNavigationItem.href,
-                  onNavigate: () => navigate(correctionNavigationItem.href)
-                } : null}
-                currentSeq={projection.currentSeq}
-                matchStatus={projection.status}
-                onPlayerChange={(teamSide, playerId) => setSelectedPlayers({ ...selectedPlayers, [teamSide]: playerId })}
-                onScore={enqueueScoreIntent}
-                panels={scoreWorkspacePanels}
-                pendingKey={pendingKey}
-                periodLabel={`${projection.periodType === "OVERTIME" ? "OT" : "P"}${projection.periodNumber}`}
-                queueStatus={queuePresentation ? {
-                  ...queuePresentation,
-                  resumeAvailable: canSubmitScore,
-                  onDiscard: discardScoreIntents,
-                  onResume: resumeQueuedIntents,
-                  onRetry: retryAmbiguousIntent
-                } : null}
-              />
+              {scoreMatchFacts ? (
+                <div className="cc-score-facts-strip" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 10 }}>
+                  <span className="cc-pill cc-pill--info">Clock {scoreMatchFacts.gameClockLabel} ({scoreMatchFacts.gameClockState})</span>
+                  <span className="cc-pill cc-pill--warn">Shot {scoreMatchFacts.shotClockLabel}</span>
+                  <span className="cc-pill cc-pill--info">TO Home {scoreMatchFacts.homeTimeoutsRemaining} / Away {scoreMatchFacts.awayTimeoutsRemaining}</span>
+                </div>
+              ) : null}
             </section>
           ) : null}
         </section>
