@@ -55,6 +55,7 @@ import { ArenaTournamentSchedulePage } from "./components/ArenaTournamentSchedul
 import { ArenaTournamentStandingsPage } from "./components/ArenaTournamentStandingsPage";
 import { ArenaLoginPage } from "./components/ArenaLoginPage";
 import { ScoreWorkspace } from "./components/ScoreWorkspace";
+import { ScoreControlWorkspace, type ScoreControlPlayer, type ScoreControlRecentEvent } from "./components/ScoreControlWorkspace";
 import { buildScoreWorkspaceFacts } from "./lib/scoreWorkspaceFacts";
 import { ScoreCorrectionWorkspace } from "./components/ScoreCorrectionWorkspace";
 import { PublicDisplayShell } from "./components/PublicDisplayShell";
@@ -4018,6 +4019,50 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
               {isFinishedMatchStatus(projection.status) ? (
                 <Notice tone="error" text={finishedMatchLiveControlWarning} />
               ) : null}
+              <ScoreControlWorkspace
+                homeTeamName={projection.homeTeamName ?? "Home"}
+                awayTeamName={projection.awayTeamName ?? "Away"}
+                homeScore={projection.homeScore}
+                awayScore={projection.awayScore}
+                homeFouls={projection.teamFouls.home}
+                awayFouls={projection.teamFouls.away}
+                periodLabel={`${projection.periodType === "OVERTIME" ? "OT" : "P"}${projection.periodNumber}`}
+                matchStatus={projection.status}
+                connectionLabel={getRealtimeConnectionLabel(realtimeState)}
+                controlsEnabled={canUseLiveMatchControls(projection, canSubmitScore, false) && !scoreQueue.pauseReason}
+                pendingKey={pendingKey}
+                homePlayers={(rosters?.rosters.HOME ?? []).map((p): ScoreControlPlayer => ({
+                  playerId: p.playerId,
+                  displayName: p.displayNameSnapshot,
+                  jerseyNumber: p.jerseyNumberSnapshot,
+                  isStarter: p.isStarter
+                }))}
+                awayPlayers={(rosters?.rosters.AWAY ?? []).map((p): ScoreControlPlayer => ({
+                  playerId: p.playerId,
+                  displayName: p.displayNameSnapshot,
+                  jerseyNumber: p.jerseyNumberSnapshot,
+                  isStarter: p.isStarter
+                }))}
+                recentEvents={[] as ScoreControlRecentEvent[]}
+                onScore={(teamSide, points, _mode, playerId) => {
+                  if (playerId !== undefined) {
+                    setSelectedPlayers((prev) => ({ ...prev, [teamSide]: playerId ?? "" }));
+                  }
+                  enqueueScoreIntent(teamSide, points as ScoreControlPoint);
+                }}
+                onEditScoreEvent={() => {
+                  if (correctionNavigationItem) navigate(correctionNavigationItem.href);
+                }}
+                onVoidScoreEvent={() => {
+                  if (correctionNavigationItem) navigate(correctionNavigationItem.href);
+                }}
+                onToggleStarter={(teamSide, playerId, currentlyStarter) => {
+                  void (currentlyStarter ? api.removeLineupStarter(matchId, teamSide, playerId) : api.selectLineupStarter(matchId, teamSide, playerId)).then(() => api.getMatchRosters(matchId).then(setRosters)).catch(() => undefined);
+                }}
+                onReplaceStarter={(teamSide, outgoingPlayerId, incomingPlayerId) => {
+                  void api.removeLineupStarter(matchId, teamSide, outgoingPlayerId).then(() => api.selectLineupStarter(matchId, teamSide, incomingPlayerId)).then(() => api.getMatchRosters(matchId).then(setRosters)).catch(() => undefined);
+                }}
+              />
               <ScoreWorkspace
                 commandPending={false}
                 {...(scoreMatchFacts ? { matchFacts: scoreMatchFacts } : {})}

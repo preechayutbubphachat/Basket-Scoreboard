@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   UiBadge,
   UiCommandSafetyPanel,
@@ -61,8 +61,30 @@ export function LiveMatchShell({
   secondaryRail
 }: LiveMatchShellProps) {
   const headingId = useId();
+  const [fullscreen, setFullscreen] = useState(false);
   const readOnly = match.readOnly === true || connection.state === "read-only";
   const state = presentationState(connection.state, readOnly);
+  const shellClassName = fullscreen
+    ? `live-match-shell live-match-shell--${state} live-match-shell--fullscreen`
+    : `live-match-shell live-match-shell--${state}`;
+
+  function toggleFullscreen() {
+    setFullscreen((prev) => {
+      const next = !prev;
+      if (typeof document !== "undefined") {
+        try {
+          if (next && !document.fullscreenElement) {
+            void document.documentElement.requestFullscreen?.();
+          } else if (!next && document.fullscreenElement) {
+            void document.exitFullscreen?.();
+          }
+        } catch {
+          // CSS fullscreen fallback remains active.
+        }
+      }
+      return next;
+    });
+  }
   const workspaceClassName = [
     "live-match-shell__workspace",
     secondaryRail ? "live-match-shell__workspace--with-secondary" : null
@@ -74,7 +96,7 @@ export function LiveMatchShell({
   return (
     <section
       aria-labelledby={headingId}
-      className={`live-match-shell live-match-shell--${state}`}
+      className={shellClassName}
     >
       <header className="live-match-shell__context">
         <div className="live-match-shell__identity">
@@ -88,6 +110,14 @@ export function LiveMatchShell({
         <div className="live-match-shell__context-actions">
           <UiBadge variant={readOnly ? "offline" : "info"}>{match.status}</UiBadge>
           {readOnly ? <UiBadge variant="warning">Read only</UiBadge> : null}
+          <button
+            type="button"
+            className="live-match-shell__fullscreen-btn"
+            aria-pressed={fullscreen}
+            onClick={toggleFullscreen}
+          >
+            {fullscreen ? "ออกจากเต็มจอ" : "เต็มจอ"}
+          </button>
           {actions}
         </div>
         <dl className="live-match-shell__metadata">
