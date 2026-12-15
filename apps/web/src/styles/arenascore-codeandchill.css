@@ -1200,3 +1200,75 @@ html.light .cc-sparkline {
   animation-duration: 0.001ms !important;
   transition-duration: 0.001ms !important;
 }
+
+
+/* --- Topbar, Pill Nav, Command Trigger & Hero Tabs Overflow Polish --- */
+.cc-cmd-trigger {
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+}
+
+.mender-top-nav {
+  padding: 4px 6px;
+}
+
+.mender-top-nav a,
+.mender-top-nav button,
+.mender-top-nav__link {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding-inline: 14px;
+}
+
+.af-topbar,
+.finora-topbar {
+  gap: 10px;
+}
+
+.mender-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.af-account {
+  flex-shrink: 0;
+  max-width: 210px;
+}
+
+.af-account-text {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.af-account-text strong,
+.af-account-text small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zenyvo-nerdytips-pill-strip,
+.finora-clip-nav-inner,
+.zenyvo-home-tabs,
+.finora-hero-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow: visible;
+}
+
+.zenyvo-nt-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}

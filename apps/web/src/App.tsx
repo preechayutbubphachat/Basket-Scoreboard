@@ -8414,10 +8414,7 @@ export default function App() {
   const bootstrapCurrentUser = shouldBootstrapAuthForPath(window.location.pathname);
 
   return (
-    <AuthProvider
-      key={bootstrapCurrentUser ? "protected" : "public"}
-      bootstrapCurrentUser={bootstrapCurrentUser}
-    >
+    <AuthProvider bootstrapCurrentUser={bootstrapCurrentUser}>
       <RoutedApp route={route} />
     </AuthProvider>
   );

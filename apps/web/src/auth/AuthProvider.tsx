@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useReducer } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef } from "react";
 import type { AuthenticatedUser } from "@basket-scoreboard/api-contracts";
 import { ApiClientError, createApiClient, type ApiClient } from "../lib/apiClient";
 import { createInitialAuthState, getRoleSummary, reduceAuthState, type AuthState } from "../lib/authState";
@@ -27,6 +27,7 @@ export function AuthProvider({
     loading: shouldBootstrap
   }));
   const api = useMemo(() => createApiClient(), []);
+  const hasBootstrappedRef = useRef(false);
 
   async function refreshCurrentUser() {
     dispatch({ type: "LOADING" });
@@ -69,7 +70,8 @@ export function AuthProvider({
   }
 
   useEffect(() => {
-    if (!bootstrapCurrentUser) return;
+    if (!bootstrapCurrentUser || hasBootstrappedRef.current) return;
+    hasBootstrappedRef.current = true;
     void refreshCurrentUser();
   }, [bootstrapCurrentUser]);
 

@@ -423,45 +423,10 @@ export function ArenaScoreShell({
         },
         {
           key: "admin",
-          label: t("ศูนย์แอดมิน", "Admin"),
+          label: t("แอดมิน", "Admin"),
           href: "/admin",
           icon: "shield",
-          active: pathname === "/admin"
-        },
-        {
-          key: "admin-tournaments",
-          label: t("จัดการทัวร์นาเมนต์", "Admin Tournaments"),
-          href: "/admin/tournaments",
-          icon: "trophy",
-          active: pathname.startsWith("/admin/tournaments")
-        },
-        {
-          key: "admin-courts",
-          label: t("สนามแข่งขัน", "Courts"),
-          href: "/admin/courts",
-          icon: "operator",
-          active: pathname.startsWith("/admin/courts")
-        },
-        {
-          key: "admin-rule-profiles",
-          label: t("โปรไฟล์กติกา", "Rule Profiles"),
-          href: "/admin/rule-profiles",
-          icon: "shield",
-          active: pathname.startsWith("/admin/rule-profiles")
-        },
-        {
-          key: "admin-audit-logs",
-          label: t("บันทึกตรวจสอบ", "Audit Logs"),
-          href: "/admin/audit-logs",
-          icon: "standings",
-          active: pathname.startsWith("/admin/audit-logs")
-        },
-        {
-          key: "admin-display-screens",
-          label: t("จอแสดงผล", "Display Screens"),
-          href: "/admin/display-screens",
-          icon: "operator",
-          active: pathname.startsWith("/admin/display-screens")
+          active: pathname.startsWith("/admin")
         }
       );
     }
@@ -770,9 +735,9 @@ export function ArenaScoreShell({
                   type="button"
                   className="cc-cmd-trigger"
                   aria-label={t("เปิดแถบคำสั่งแอดมิน", "Open command palette")}
+                  title={t("คำสั่งด่วน (Ctrl+K)", "Quick Jump (Ctrl+K)")}
                   onClick={() => setPaletteOpen(true)}
                 >
-                  <span>{t("คำสั่งด่วน", "Quick Jump")}</span>
                   <kbd className="cc-kbd">Ctrl+K</kbd>
                 </button>
               ) : null}
