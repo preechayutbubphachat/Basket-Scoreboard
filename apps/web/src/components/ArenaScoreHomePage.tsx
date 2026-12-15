@@ -18,6 +18,7 @@ import {
   ArenaIconTrophy,
   ArenaSparkline
 } from "./ArenaIcons";
+import { ArenaHomeLowerSections } from "./ArenaHomeLowerSections";
 import { useArenaUi } from "./ArenaScoreShell";
 
 export type HomeTabKey =
@@ -426,7 +427,7 @@ export function ArenaScoreHomePage({
 
         {/* Staff quick control banner (shown when logged in as staff) */}
         {isStaff && currentUser ? (
-          <aside className="zenyvo-staff-banner" aria-label={t("แถบควบคุมเจ้าหน้าที่", "Staff Quick Control Banner")}>
+          <aside className="zenyvo-staff-banner zenyvo-operator-banner" aria-label={t("แถบควบคุมเจ้าหน้าที่", "Staff Quick Control Banner")}>
             <div className="zenyvo-staff-banner__content">
               <div className="zenyvo-staff-banner__badge">
                 <span className="zenyvo-pulse-dot" aria-hidden="true" />
@@ -754,6 +755,14 @@ export function ArenaScoreHomePage({
                 const liveCount = item.liveMatchCount ?? 0;
                 const finishedCount = item.finishedMatchCount ?? 0;
                 const statusTag = liveCount > 0 ? "LIVE" : item.status;
+                const statusLabel =
+                  statusTag === "LIVE"
+                    ? t("กำลังแข่ง", "LIVE")
+                    : statusTag === "COMPLETED" || statusTag === "FINISHED"
+                      ? t("เสร็จสิ้น", "COMPLETED")
+                      : statusTag === "DRAFT"
+                        ? t("ฉบับร่าง", "DRAFT")
+                        : t("เปิดใช้งาน", statusTag);
                 const pct = matchCount > 0 ? Math.round((finishedCount / matchCount) * 100) : 0;
                 const scheduleHref = `/public/tournaments/${encodeURIComponent(item.tournamentId)}/schedule`;
                 const standingsHref = `/public/tournaments/${encodeURIComponent(item.tournamentId)}/standings`;
@@ -779,7 +788,7 @@ export function ArenaScoreHomePage({
                       </div>
                       <span className={`zenyvo-status-tag status-${statusTag.toLowerCase()}`} data-status={statusTag}>
                         {statusTag === "LIVE" ? <span className="zenyvo-pulse-dot" aria-hidden="true" /> : null}
-                        <span>{statusTag}</span>
+                        <span>{statusLabel}</span>
                       </span>
                     </div>
 
@@ -814,15 +823,48 @@ export function ArenaScoreHomePage({
 
                     <div className="button-row mender-tourney-actions">
                       <a className="button-link mender-tourney-btn is-primary tactile-btn" href={scheduleHref}>
-                        {t("จอสด 16:9", "Display 16:9")}
+                        <ArenaIconLive size={14} />
+                        <span>{t("จอสด 16:9", "Display 16:9")}</span>
                       </a>
                       <a className="button-link secondary mender-tourney-btn tactile-btn" href={scheduleHref}>
-                        {t("โปรแกรม", "Schedule")}
+                        <ArenaIconCalendar size={14} />
+                        <span>{t("โปรแกรม", "Schedule")}</span>
                       </a>
                       <a className="button-link secondary mender-tourney-btn tactile-btn" href={standingsHref}>
-                        {t("ตารางคะแนน", "Standings")}
+                        <ArenaIconChart size={14} />
+                        <span>{t("ตารางคะแนน", "Standings")}</span>
+                      </a>
+                      <a className="button-link secondary mender-tourney-btn finora-quick-inspect-btn tactile-btn" href={scheduleHref}>
+                        <ArenaIconBolt size={14} />
+                        <span>{t("ข้อมูลย่อ", "Inspect")}</span>
                       </a>
                     </div>
+
+                    {isStaff ? (
+                      <div className="zenyvo-card-staff-strip" aria-label={t("เครื่องมือเจ้าหน้าที่สำหรับทัวร์นาเมนต์นี้", "Staff Quick Controls")}>
+                        <div className="zenyvo-card-staff-header">
+                          <span className="zenyvo-staff-tag">
+                            <ArenaIconBolt size={13} />
+                            <span>{t("โหมดเจ้าหน้าที่และผู้ดูแล", "Staff Operator")}</span>
+                          </span>
+                          <span className="zenyvo-staff-sub">{t("ปุ่มควบคุมการแข่งขัน", "Direct match access")}</span>
+                        </div>
+                        <div className="button-row zenyvo-card-actions staff-actions">
+                          <a className="button-link zenyvo-btn-operator-direct tactile-btn" href="/operator/matches">
+                            <ArenaIconLive size={14} />
+                            <span>{t("ควบคุมการแข่งขัน (Live Control)", "Live Match Operator")}</span>
+                          </a>
+                          <a className="button-link secondary zenyvo-btn-staff-secondary tactile-btn" href="/admin/matches">
+                            <ArenaIconBasketball size={14} />
+                            <span>{t("จัดการแมตช์ (Admin)", "Match Admin")}</span>
+                          </a>
+                          <a className="button-link secondary zenyvo-btn-staff-secondary tactile-btn" href="/admin">
+                            <ArenaIconCheck size={14} />
+                            <span>{t("เช็คอินรายชื่อ", "Check-in")}</span>
+                          </a>
+                        </div>
+                      </div>
+                    ) : null}
                   </article>
                 );
               })}
@@ -1166,6 +1208,8 @@ export function ArenaScoreHomePage({
             )}
           </section>
         )}
+
+        {activeTab === "today" ? <ArenaHomeLowerSections lang={lang} /> : null}
       </div>
     </div>
   );
