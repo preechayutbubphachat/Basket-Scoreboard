@@ -34,7 +34,7 @@ export function registerDisplayScreenRoutes(
 ) {
   function requireAdmin(request: FastifyRequest, reply: FastifyReply) {
     const user = request.user as AuthenticatedUser;
-    if (user.role !== "ADMIN") {
+    if (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN") {
       void reply.status(403).send(apiError(reasonCodes.FORBIDDEN, "Admin role is required"));
       return false;
     }

@@ -561,11 +561,11 @@ export function registerTournamentRoutes(
         return reply.status(403).send(apiError(reasonCodes.FORBIDDEN, "Operator access is required"));
       }
 
-      if (user.role !== "ADMIN" && user.assignedMatchIds.length === 0) {
+      if (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN" && user.assignedMatchIds.length === 0) {
         return reply.status(403).send(apiError(reasonCodes.FORBIDDEN, "Active match assignment is required"));
       }
 
-      if (user.role !== "ADMIN") {
+      if (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN") {
         const schedule = await getTournamentSchedule(pool, request.params.tournamentId);
         const hasTournamentAssignment = schedule?.matches.some((match) => user.assignedMatchIds.includes(match.matchId)) ?? false;
         if (!hasTournamentAssignment) {

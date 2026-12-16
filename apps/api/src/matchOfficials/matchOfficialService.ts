@@ -136,7 +136,7 @@ export async function assignMatchOfficial(
   userId: string,
   roleCode: MatchOfficialRoleCode
 ): Promise<AssignmentResult> {
-  if (actor.role !== "ADMIN") {
+  if (actor.role !== "ADMIN" && actor.role !== "SUPER_ADMIN") {
     return { ok: false, reasonCode: reasonCodes.FORBIDDEN, message: "Admin role is required", statusCode: 403 };
   }
 
@@ -257,7 +257,7 @@ export async function revokeMatchOfficial(
   assignmentId: string,
   reason: string
 ): Promise<AssignmentResult> {
-  if (actor.role !== "ADMIN") {
+  if (actor.role !== "ADMIN" && actor.role !== "SUPER_ADMIN") {
     return { ok: false, reasonCode: reasonCodes.FORBIDDEN, message: "Admin role is required", statusCode: 403 };
   }
 

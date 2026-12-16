@@ -3792,7 +3792,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
     setProjection(nextProjection);
   }
 
-  function enqueueScoreIntent(teamSide: ScoreControlTeamSide, points: ScoreControlPoint) {
+  function enqueueScoreIntent(teamSide: ScoreControlTeamSide, points: ScoreControlPoint, playerIdOverride?: string | null) {
     if (!projection || scoreQueue.pauseReason || !canUseLiveMatchControls(projection, canSubmitScore, false)) return;
     setMessage(null);
     dispatchScoreQueue({
@@ -3801,7 +3801,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
         commandId: createClientCommandId(),
         correlationId: createClientCommandId(),
         localIntentId: createClientCommandId(),
-        playerId: selectedPlayers[teamSide] || null,
+        playerId: (playerIdOverride !== undefined ? playerIdOverride : selectedPlayers[teamSide]) || null,
         points,
         projection,
         teamSide
@@ -4015,7 +4015,6 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
             <strong>Score access</strong>
             <p className="muted">{accessState.lifecycle === "ACCESS_LOADING" ? "Checking match access…" : accessState.lifecycle === "ACCESS_ERROR" ? "Match access is unavailable. Commands are disabled." : accessState.lifecycle === "ACCESS_MATCH_MISMATCH" ? "Match access could not be verified for this route. Commands are disabled." : accessState.lifecycle === "ACCESS_DENIED" ? "This match is not available for operation." : canSubmitScore ? "Scoring controls are available." : "Scores are available read-only."}</p>
           </section>
-          {pendingKey ? <Notice tone="success" text="Saving..." /> : null}
           {message ? <Notice {...message} /> : null}
           {loading ? <section className="panel"><p>Loading match state...</p></section> : null}
           {!loading && !projection ? (
@@ -4044,6 +4043,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
                 periodLabel={`${projection.periodType === "OVERTIME" ? "OT" : "P"}${projection.periodNumber}`}
                 matchStatus={projection.status}
                 connectionLabel={getRealtimeConnectionLabel(realtimeState)}
+                syncMessage={pendingKey ? "กำลังบันทึก..." : message?.text ?? null}
                 controlsEnabled={canUseLiveMatchControls(projection, canSubmitScore, false) && !scoreQueue.pauseReason}
                 pendingKey={pendingKey}
                 homePlayers={(rosters?.rosters.HOME ?? []).map((p): ScoreControlPlayer => ({
@@ -4063,7 +4063,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
                   if (playerId !== undefined) {
                     setSelectedPlayers((prev) => ({ ...prev, [teamSide]: playerId ?? "" }));
                   }
-                  enqueueScoreIntent(teamSide, points as ScoreControlPoint);
+                  enqueueScoreIntent(teamSide, points as ScoreControlPoint, playerId);
                 }}
                 onEditScoreEvent={() => {
                   if (correctionBlocked) return;

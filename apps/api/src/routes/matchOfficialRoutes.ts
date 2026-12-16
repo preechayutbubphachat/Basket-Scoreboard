@@ -41,7 +41,7 @@ export function registerMatchOfficialRoutes(
     async (request, reply) => {
       const user = request.user as AuthenticatedUser;
 
-      if (user.role !== "ADMIN") {
+      if (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN") {
         return reply.status(403).send(apiError(reasonCodes.FORBIDDEN, "Admin role is required"));
       }
 
@@ -107,7 +107,7 @@ export function registerMatchOfficialRoutes(
     async (request, reply) => {
       const user = request.user as AuthenticatedUser;
 
-      if (user.role !== "ADMIN") {
+      if (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN") {
         return reply.status(403).send(apiError(reasonCodes.FORBIDDEN, "Admin role is required"));
       }
 

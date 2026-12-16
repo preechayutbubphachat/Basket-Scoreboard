@@ -10,7 +10,7 @@ import {
 } from "../rosters/rm08RegistrationService.js";
 
 function isAdmin(user: AuthenticatedUser | undefined) {
-  return user?.role === "ADMIN";
+  return user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
 }
 
 export function registerRm08RegistrationRoutes(

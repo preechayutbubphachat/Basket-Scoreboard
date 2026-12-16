@@ -6,6 +6,7 @@ import {
   ArenaIconLive,
   ArenaIconSpark
 } from "./ArenaIcons";
+import { AthleteSilhouetteSvg, SmartMedia } from "./SmartMedia";
 
 export const AUTO_SCORE_HOLD_MS = 1000;
 
@@ -48,6 +49,8 @@ export type ScoreControlRecentEvent = {
 export type ScoreControlWorkspaceProps = {
   homeTeamName: string;
   awayTeamName: string;
+  homeTeamLogoUrl?: string | null;
+  awayTeamLogoUrl?: string | null;
   homeScore: number;
   awayScore: number;
   homeFouls?: number;
@@ -55,6 +58,7 @@ export type ScoreControlWorkspaceProps = {
   periodLabel: string;
   matchStatus: string;
   connectionLabel: string;
+  syncMessage?: string | null;
   gameType?: string | null;
   controlsEnabled: boolean;
   pendingKey?: string | null;
@@ -86,6 +90,8 @@ function initialsFor(name: string): string {
 export function ScoreControlWorkspace({
   homeTeamName,
   awayTeamName,
+  homeTeamLogoUrl = null,
+  awayTeamLogoUrl = null,
   homeScore,
   awayScore,
   homeFouls = 0,
@@ -93,6 +99,7 @@ export function ScoreControlWorkspace({
   periodLabel,
   matchStatus,
   connectionLabel,
+  syncMessage = null,
   gameType,
   controlsEnabled,
   pendingKey = null,
@@ -156,6 +163,7 @@ export function ScoreControlWorkspace({
   function renderTeamColumn(teamSide: ScoreTeamSide) {
     const isHome = teamSide === "HOME";
     const teamName = isHome ? homeTeamName : awayTeamName;
+    const teamLogoUrl = isHome ? homeTeamLogoUrl : awayTeamLogoUrl;
     const score = isHome ? homeScore : awayScore;
     const fouls = isHome ? homeFouls : awayFouls;
     const players = isHome ? homePlayers : awayPlayers;
@@ -170,9 +178,25 @@ export function ScoreControlWorkspace({
         aria-label={`${teamSide} score controls`}
       >
         <div className="score-workspace__team-header">
-          <div>
-            <span className="cc-pill cc-pill--info">{isHome ? "HOME" : "AWAY"}</span>
-            <h3 style={{ margin: "6px 0 0" }}>{teamName}</h3>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div
+              className="cc-team-logo-box"
+              style={{ width: 40, height: 40, borderRadius: 10, overflow: "hidden", display: "grid", placeItems: "center", flexShrink: 0 }}
+            >
+              <SmartMedia
+                src={teamLogoUrl}
+                preset="sm"
+                fit="contain"
+                alt={teamName}
+                width={40}
+                height={40}
+                fallback={<span className="cc-match-card__avatar">{isHome ? "H" : "A"}</span>}
+              />
+            </div>
+            <div>
+              <span className="cc-pill cc-pill--info">{isHome ? "HOME" : "AWAY"}</span>
+              <h3 style={{ margin: "4px 0 0" }}>{teamName}</h3>
+            </div>
           </div>
           <span className="cc-pill cc-pill--warn">ฟาวล์ทีม {fouls}</span>
         </div>
@@ -289,6 +313,17 @@ export function ScoreControlWorkspace({
                   >
                     {starter ? (
                       <>
+                        <span className="cc-avatar-circle" style={{ width: 46, height: 46 }}>
+                          <SmartMedia
+                            src={starter.avatarUrl}
+                            preset="sm"
+                            fit="cover"
+                            alt={starter.displayName}
+                            width={46}
+                            height={46}
+                            fallback={<AthleteSilhouetteSvg size={22} />}
+                          />
+                        </span>
                         <b>#{starter.jerseyNumber || initialsFor(starter.displayName)}</b>
                         <small>{starter.displayName}</small>
                       </>
@@ -313,7 +348,7 @@ export function ScoreControlWorkspace({
                   type="button"
                   draggable={controlsEnabled}
                   disabled={!controlsEnabled}
-                  className="score-lineup-picker__portrait tactile-btn"
+                  className="score-lineup-picker__player-pill tactile-btn"
                   onDragStart={(e) => {
                     e.dataTransfer.setData("text/plain", player.playerId);
                     setDragState({ teamSide, playerId: player.playerId });
@@ -328,6 +363,17 @@ export function ScoreControlWorkspace({
                     }
                   }}
                 >
+                  <span className="cc-avatar-circle" style={{ width: 28, height: 28 }}>
+                    <SmartMedia
+                      src={player.avatarUrl}
+                      preset="xs"
+                      fit="cover"
+                      alt={player.displayName}
+                      width={28}
+                      height={28}
+                      fallback={<AthleteSilhouetteSvg size={16} />}
+                    />
+                  </span>
                   <b>#{player.jerseyNumber || initialsFor(player.displayName)}</b>
                   <span>{player.displayName}</span>
                 </button>
@@ -367,6 +413,11 @@ export function ScoreControlWorkspace({
           <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
             <span className="cc-pill cc-pill--info">{matchStatus}</span>
             <span className="cc-pill cc-pill--good">{connectionLabel}</span>
+            {syncMessage ? (
+              <span className="cc-sync-pill" role="status" aria-live="polite">
+                {syncMessage}
+              </span>
+            ) : null}
           </div>
 
           <section className="score-workspace__recent-events" aria-label="อีเวนต์ล่าสุด">

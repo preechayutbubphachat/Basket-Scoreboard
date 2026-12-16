@@ -366,7 +366,7 @@ function sendLineupMutationResult(
 }
 
 function isAdmin(user: AuthenticatedUser | undefined) {
-  return user?.role === "ADMIN";
+  return user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
 }
 
 async function hasAuthoritativeBaseline(pool: Pool, matchId: string) {
