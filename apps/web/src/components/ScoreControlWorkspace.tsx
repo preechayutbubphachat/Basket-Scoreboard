@@ -277,43 +277,43 @@ export function ScoreControlWorkspace({
                 const starter = starters[slotIdx] ?? null;
                 const slotKey = `${teamSide}-slot-${slotIdx}`;
                 return (
-                  <button
-                    key={slotKey}
-                    type="button"
-                    className={`score-lineup-picker__slot${starter ? " score-lineup-picker__slot--filled" : ""}${dragTarget === slotKey ? " is-drag-over" : ""}`}
-                    disabled={!controlsEnabled && !starter}
-                    onDragOver={(e) => {
-                      if (!dragState || dragState.teamSide !== teamSide) return;
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setDragTarget(slotKey);
-                    }}
-                    onDragLeave={() => {
-                      if (dragTarget === slotKey) setDragTarget(null);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setDragTarget(null);
-                      const incomingId = e.dataTransfer.getData("text/plain") || dragState?.playerId;
-                      setDragState(null);
-                      if (!incomingId) return;
-                      if (starter && onReplaceStarter) {
-                        onReplaceStarter(teamSide, starter.playerId, incomingId);
-                      } else if (onToggleStarter) {
-                        onToggleStarter(teamSide, incomingId, false);
-                      }
-                    }}
-                    onClick={() => {
-                      if (!starter || !controlsEnabled) return;
-                      if (armedPoints !== null) {
-                        onScore(teamSide, armedPoints, "attributed", starter.playerId);
-                      }
-                    }}
-                  >
-                    {starter ? (
-                      <>
-                        <span className="cc-avatar-circle" style={{ width: 46, height: 46 }}>
+                  <div key={slotKey} className="score-lineup-picker__slot-unit" style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                    <button
+                      type="button"
+                      className={`score-lineup-picker__slot${starter ? " score-lineup-picker__slot--filled" : ""}${dragTarget === slotKey ? " is-drag-over" : ""}`}
+                      disabled={!controlsEnabled && !starter}
+                      aria-label={starter ? `#${starter.jerseyNumber || ""} ${starter.displayName}` : `ว่าง (ตำแหน่งที่ ${slotIdx + 1})`}
+                      onDragOver={(e) => {
+                        if (!dragState || dragState.teamSide !== teamSide) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDragTarget(slotKey);
+                      }}
+                      onDragLeave={() => {
+                        if (dragTarget === slotKey) setDragTarget(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDragTarget(null);
+                        const incomingId = e.dataTransfer.getData("text/plain") || dragState?.playerId;
+                        setDragState(null);
+                        if (!incomingId) return;
+                        if (starter && onReplaceStarter) {
+                          onReplaceStarter(teamSide, starter.playerId, incomingId);
+                        } else if (onToggleStarter) {
+                          onToggleStarter(teamSide, incomingId, false);
+                        }
+                      }}
+                      onClick={() => {
+                        if (!starter || !controlsEnabled) return;
+                        if (armedPoints !== null) {
+                          onScore(teamSide, armedPoints, "attributed", starter.playerId);
+                        }
+                      }}
+                    >
+                      {starter ? (
+                        <span className="cc-avatar-circle" style={{ width: 46, height: 46, position: "relative" }}>
                           <SmartMedia
                             src={starter.avatarUrl}
                             preset="sm"
@@ -323,14 +323,16 @@ export function ScoreControlWorkspace({
                             height={46}
                             fallback={<AthleteSilhouetteSvg size={22} />}
                           />
+                          <b className="cc-avatar-jersey">#{starter.jerseyNumber || initialsFor(starter.displayName)}</b>
                         </span>
-                        <b>#{starter.jerseyNumber || initialsFor(starter.displayName)}</b>
-                        <small>{starter.displayName}</small>
-                      </>
-                    ) : (
-                      <b>+</b>
-                    )}
-                  </button>
+                      ) : (
+                        <b>+</b>
+                      )}
+                    </button>
+                    <span className="score-lineup-picker__slot-name">
+                      {starter ? starter.displayName : "ว่าง"}
+                    </span>
+                  </div>
                 );
               })}
             </div>
@@ -410,11 +412,14 @@ export function ScoreControlWorkspace({
             {homeScore} - {awayScore}
           </div>
 
-          <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+          <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
             <span className="cc-pill cc-pill--info">{matchStatus}</span>
             <span className="cc-pill cc-pill--good">{connectionLabel}</span>
+          </div>
+
+          <div className="cc-sync-slot" aria-live="polite" style={{ minHeight: 28, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 8 }}>
             {syncMessage ? (
-              <span className="cc-sync-pill" role="status" aria-live="polite">
+              <span className="cc-sync-pill" role="status">
                 {syncMessage}
               </span>
             ) : null}
@@ -457,18 +462,23 @@ export function ScoreControlWorkspace({
                         <span className="cc-pill cc-pill--good">+{evt.points}</span>
                       </div>
 
-                      <div className="score-workspace__recent-event-actions" style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                      <div className="score-workspace__recent-event-actions" style={{ display: "flex", gap: 6, marginTop: 8, alignItems: "center" }}>
                         <button
                           type="button"
-                          className="score-workspace__recent-event-action tactile-btn"
+                          className="score-workspace__recent-event-action cc-event-icon-btn is-edit tactile-btn"
                           disabled={!controlsEnabled}
+                          aria-label="แก้ไข"
+                          title="แก้ไข"
                           onClick={() => {
                             setEditingEvent(evt);
                             setEditPoints(evt.points);
                             setVoidConfirmId(null);
                           }}
                         >
-                          แก้ไข
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M12 20h9" />
+                            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                          </svg>
                         </button>
                         {confirmingVoid ? (
                           <>
@@ -494,11 +504,17 @@ export function ScoreControlWorkspace({
                         ) : (
                           <button
                             type="button"
-                            className="score-workspace__recent-event-action score-workspace__recent-event-action--delete tactile-btn"
+                            className="score-workspace__recent-event-action score-workspace__recent-event-action--delete cc-event-icon-btn is-delete tactile-btn"
                             disabled={!controlsEnabled}
+                            aria-label="ลบ/ยกเลิก"
+                            title="ลบ/ยกเลิก"
                             onClick={() => setVoidConfirmId(evt.eventId)}
                           >
-                            ลบ/ยกเลิก
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M3 6h18" />
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            </svg>
                           </button>
                         )}
                       </div>

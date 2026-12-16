@@ -4003,7 +4003,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
       userContent={<><strong>{displayName}</strong><span>{roleSummary}</span></>}
     >
       <LiveMatchShell
-        {...(commandStatus ? { commandStatus } : {})}
+        {...(commandStatus && commandStatus.state !== "accepted" && commandStatus.state !== "pending" ? { commandStatus } : {})}
         connection={connection}
         match={liveMatchContext}
         navigation={liveMatchNavigation}
@@ -4020,7 +4020,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
             <strong>Score access</strong>
             <p className="muted">{accessState.lifecycle === "ACCESS_LOADING" ? "Checking match access…" : accessState.lifecycle === "ACCESS_ERROR" ? "Match access is unavailable. Commands are disabled." : accessState.lifecycle === "ACCESS_MATCH_MISMATCH" ? "Match access could not be verified for this route. Commands are disabled." : accessState.lifecycle === "ACCESS_DENIED" ? "This match is not available for operation." : canSubmitScore ? "Scoring controls are available." : "Scores are available read-only."}</p>
           </section>
-          {message ? <Notice {...message} /> : null}
+          {message && message.tone === "error" ? <Notice {...message} /> : null}
           {loading ? <section className="panel"><p>Loading match state...</p></section> : null}
           {!loading && !projection ? (
             <section className="panel"><p className="muted">No scoreboard projection found for this match.</p></section>
