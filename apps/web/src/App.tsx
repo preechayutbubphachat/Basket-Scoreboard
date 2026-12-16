@@ -3697,6 +3697,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
   const [loading, setLoading] = useState(true);
   const [scoreQueue, dispatchScoreQueue] = useReducer(scoreIntentQueueReducer, initialScoreIntentQueueState);
   const dispatchedAttemptRef = useRef<string | null>(null);
+  const scoreCommandInFlightRef = useRef(false);
   const accessStatusRef = useRef<HTMLElement | null>(null);
   const previousScoreAccessRef = useRef(false);
   const scoreAccessRef = useRef(false);
@@ -3752,6 +3753,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
   }, [matchId]);
 
   async function refreshAuthoritativeScoreState() {
+    if (scoreCommandInFlightRef.current) return;
     const request = beginProjectionRequest();
     try {
       const [nextProjection, nextAccess] = await Promise.all([
@@ -3772,7 +3774,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
 
   useEffect(() => {
     const timer = window.setInterval(
-      () => void refreshAuthoritativeScoreState(),
+      () => { if (!scoreCommandInFlightRef.current) void refreshAuthoritativeScoreState(); },
       getOperatorPollingIntervalMs(realtimeState)
     );
     return () => window.clearInterval(timer);
@@ -3834,6 +3836,7 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
     const attemptKey = `${intent.localIntentId}:${scoreQueue.retryNonce}`;
     if (dispatchedAttemptRef.current === attemptKey) return;
     dispatchedAttemptRef.current = attemptKey;
+    scoreCommandInFlightRef.current = true;
     const operation = beginOperation();
     const previousSeq = projection.currentSeq;
 
@@ -3896,6 +3899,8 @@ function OperatorScorePage({ matchId }: { matchId: string }) {
           reason: "NETWORK_AMBIGUOUS",
           detail: "The server may have accepted this action. Retry it with the same identity, or discard all queued work."
         });
+      } finally {
+        scoreCommandInFlightRef.current = false;
       }
     })();
   }, [api, canSubmitScore, matchId, projection, scoreQueue.activeIntent, scoreQueue.pauseReason, scoreQueue.retryNonce]);
